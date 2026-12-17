@@ -229,8 +229,8 @@ function applyPairFromUrl() {
 function refreshPairUI() {
   renderTokenBtn('fromTokenBtn', state.from);
   renderTokenBtn('toTokenBtn', state.to);
-  buildMenu('fromMenu', 'fromTokenBtn', state.from, (s) => { state.from = s; if (state.to === s) state.to = state.from === 'OBZ' ? 'USDT' : 'OBZ'; refreshPairUI(); onAmountChange(); });
-  buildMenu('toMenu', 'toTokenBtn', state.to, (s) => { state.to = s; if (state.from === s) state.from = state.to === 'OBZ' ? 'USDT' : 'OBZ'; refreshPairUI(); onAmountChange(); });
+  buildMenu('fromMenu', 'fromTokenBtn', state.from, (s) => { state.from = s; if (state.to === s) state.to = state.from === 'OBZ' ? 'USDT' : 'OBZ'; refreshPairUI(); clearAndRefreshBalances(); onAmountChange(); });
+  buildMenu('toMenu', 'toTokenBtn', state.to, (s) => { state.to = s; if (state.from === s) state.from = state.to === 'OBZ' ? 'USDT' : 'OBZ'; refreshPairUI(); clearAndRefreshBalances(); onAmountChange(); });
 }
 
 // ── Wallet ──────────────────────────────────────────────────────────────────
@@ -291,20 +291,28 @@ async function connectWallet() {
 }
 
 // ── Balances / quota / quote ────────────────────────────────────────────────
-async function balanceOf(sym) {
+async function balanceOf(sym, address = state.address, provider = state.provider) {
   const E6 = await E();
-  if (!state.address) return null;
-  if (sym === 'BNB') return E6.formatEther(await state.provider.getBalance(state.address));
+  if (!address) return null;
+  if (sym === 'BNB') return E6.formatEther(await provider.getBalance(address));
   const c = new E6.Contract(TOKENS[sym].address, ERC20_ABI, readProvider());
-  return E6.formatEther(await c.balanceOf(state.address));
+  return E6.formatEther(await c.balanceOf(address));
 }
 
+let balanceRequest = 0;
 async function refreshBalances() {
-  try {
-    if (!state.address) return;
-    $('fromBal').textContent = fmt(await balanceOf(state.from));
-    $('toBal').textContent = fmt(await balanceOf(state.to));
-  } catch (_) { /* ignore */ }
+  const request = ++balanceRequest;
+  const { address, provider, from, to } = state;
+  if (!address || !provider) return;
+  const balances = await Promise.allSettled([balanceOf(from, address, provider), balanceOf(to, address, provider)]);
+  if (request !== balanceRequest || state.address !== address || state.provider !== provider || state.from !== from || state.to !== to) return;
+  $('fromBal').textContent = balances[0].status === 'fulfilled' ? fmt(balances[0].value) : '-';
+  $('toBal').textContent = balances[1].status === 'fulfilled' ? fmt(balances[1].value) : '-';
+}
+
+function clearAndRefreshBalances() {
+  $('fromBal').textContent = '-'; $('toBal').textContent = '-';
+  refreshBalances();
 }
 
 async function refreshQuota() {
@@ -451,7 +459,9 @@ $('swapBtn').onclick = async () => {
 
 $('flipBtn').onclick = () => {
   const f = state.from; state.from = state.to; state.to = f;
+  const balance = $('fromBal').textContent; $('fromBal').textContent = $('toBal').textContent; $('toBal').textContent = balance;
   refreshPairUI();
+  refreshBalances();
   const v = $('amountIn').value;
   $('amountIn').value = $('amountOut').value || '';
   onAmountChange();
