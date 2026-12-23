@@ -26,6 +26,7 @@ window.OBZ_CONFIG = {
   // Deployed on BSC mainnet: scripts/deploy-fee-router.js
   // https://bscscan.com/address/0xDB9d0B031631F5E38652053aCCbB5E8b5c4A3B28
   feeRouter: '0xDB9d0B031631F5E38652053aCCbB5E8b5c4A3B28',
+  feeRouterV2: '0x540eAF3D8DeD8E9B76EE5A605307dacC903E134b',
   feeWallet: '0x41a0096ef2E784d574156Ddec32853B666C6dbE1',
   swapDailyLimitUsdt: 10,
   swapFeeBps: 100, // 1%
