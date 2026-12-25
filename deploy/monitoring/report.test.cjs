@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { thaiYesterday, getSwapSummary, formatSwap, formatPool, formatWallet } = require("./report.cjs");
+const { thaiYesterday, getBatchedLogs, getSwapSummary, formatSwap, formatPool, formatWallet } = require("./report.cjs");
 
 test("report uses the previous Thailand calendar day", () => {
   const period = thaiYesterday(Date.parse("2026-07-20T02:00:00Z"));
@@ -33,4 +33,19 @@ test("unavailable data is rejected instead of reported as zero", async () => {
   await assert.rejects(getSwapSummary(async () => { throw new Error("unavailable"); }, { start: 0, end: 1 }));
   assert.throws(() => formatPool({ dailyCapObz: 100 }));
   assert.throws(() => formatWallet({ address: "invalid", bnb: "0" }));
+});
+
+test("batched log requests cover the complete range and reject incomplete replies", async () => {
+  const ranges = [];
+  const batchRpc = async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : calls.map((call) => {
+    ranges.push(call.params[0]);
+    return { id: call.id, result: [] };
+  }).reverse();
+  assert.deepEqual(await getBatchedLogs(batchRpc, 5, 1106), []);
+  assert.equal(ranges.length, 23);
+  assert.equal(ranges[0].fromBlock, "0x5");
+  assert.equal(ranges[22].toBlock, "0x451");
+  await assert.rejects(getBatchedLogs(async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : [], 5, 6), /incomplete/);
+  await assert.rejects(getBatchedLogs(async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : calls.map(() => ({ id: calls[0].id, result: [] })), 5, 105), /invalid/);
+  await assert.rejects(getBatchedLogs(async () => [{ id: 0, result: "0x1" }], 5, 6), /wrong log chain/);
 });

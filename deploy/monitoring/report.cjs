@@ -33,7 +33,33 @@ async function firstBlockAtOrAfter(rpc, timestamp, latest) {
   return low;
 }
 
-async function getSwapSummary(rpc, period) {
+async function getBatchedLogs(batchRpc, start, end) {
+  const chain = await batchRpc([{ jsonrpc: "2.0", id: 0, method: "eth_chainId", params: [] }]);
+  if (!Array.isArray(chain) || chain.length !== 1 || chain[0].id !== 0 || chain[0].result !== "0x38") throw new Error("wrong log chain");
+  const logs = [];
+  let nextId = 1;
+  for (let from = start; from < end;) {
+    const calls = [];
+    for (let index = 0; index < 20 && from < end; index++) {
+      const to = Math.min(end - 1, from + 49);
+      calls.push({ jsonrpc: "2.0", id: nextId++, method: "eth_getLogs", params: [{
+        address: ROUTER, topics: [SWAP_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`,
+      }] });
+      from = to + 1;
+    }
+    const response = await batchRpc(calls);
+    if (!Array.isArray(response) || response.length !== calls.length) throw new Error("incomplete log batch");
+    const expected = new Set(calls.map((call) => call.id));
+    for (const result of response) {
+      if (!result || !expected.delete(result.id) || result.error || !Array.isArray(result.result)) throw new Error("invalid log batch");
+      logs.push(...result.result);
+    }
+    if (expected.size) throw new Error("incomplete log batch");
+  }
+  return logs;
+}
+
+async function getSwapSummary(rpc, period, getLogs) {
   if (await rpc("eth_chainId", []) !== "0x38") throw new Error("wrong chain");
   const latest = Number(BigInt(await rpc("eth_blockNumber", [])));
   const latestBlock = await rpc("eth_getBlockByNumber", [`0x${latest.toString(16)}`, false]);
@@ -41,13 +67,19 @@ async function getSwapSummary(rpc, period) {
   const start = await firstBlockAtOrAfter(rpc, period.start, latest);
   const end = await firstBlockAtOrAfter(rpc, period.end, latest);
   if (end < start || end - start > 250000) throw new Error("unexpected block range");
-  const logs = [];
-  for (let from = start; from < end; from += 2000) {
-    const to = Math.min(end - 1, from + 1999);
-    const batch = await rpc("eth_getLogs", [{ address: ROUTER, topics: [SWAP_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
-    if (!Array.isArray(batch)) throw new Error("invalid logs");
-    logs.push(...batch);
+  let logs;
+  if (getLogs) {
+    logs = await getLogs(start, end);
+  } else {
+    logs = [];
+    for (let from = start; from < end; from += 2000) {
+      const to = Math.min(end - 1, from + 1999);
+      const batch = await rpc("eth_getLogs", [{ address: ROUTER, topics: [SWAP_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }]);
+      if (!Array.isArray(batch)) throw new Error("invalid logs");
+      logs.push(...batch);
+    }
   }
+  if (!Array.isArray(logs)) throw new Error("invalid logs");
   let quota = 0n;
   const fees = {};
   for (const log of logs) {
@@ -82,4 +114,4 @@ function formatWallet(wallet) {
   return `Payout wallet: ${wallet.address}\nGas balance: ${wallet.bnb} BNB`;
 }
 
-module.exports = { thaiYesterday, formatUnits, firstBlockAtOrAfter, getSwapSummary, formatSwap, formatPool, formatWallet };
+module.exports = { thaiYesterday, formatUnits, firstBlockAtOrAfter, getBatchedLogs, getSwapSummary, formatSwap, formatPool, formatWallet };

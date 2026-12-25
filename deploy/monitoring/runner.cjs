@@ -6,7 +6,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { createRequire } = require("node:module");
 const { runWatchdog } = require("./watchdog.cjs");
-const { thaiYesterday, getSwapSummary, formatSwap, formatPool, formatWallet } = require("./report.cjs");
+const { thaiYesterday, getBatchedLogs, getSwapSummary, formatSwap, formatPool, formatWallet } = require("./report.cjs");
 
 const SERVICES = ["nginx", "obz-api", "obz-vmining"];
 const ENDPOINTS = [
@@ -18,6 +18,7 @@ const ENDPOINTS = [
 ];
 const MINING_BASE = "http://127.0.0.1:4100/api/vmining";
 const RPC_URL = process.env.OBZ_MONITOR_RPC_URL || "https://bsc-rpc.publicnode.com";
+const LOG_RPC_URL = process.env.OBZ_MONITOR_LOG_RPC_URL || "https://1rpc.io/bnb";
 const STATE_PATH = "/var/lib/obz-monitor/watchdog.json";
 
 async function request(url, options = {}) {
@@ -38,6 +39,13 @@ async function rpc(method, params) {
   const data = await response.json();
   if (data.error || data.result === undefined || data.result === null) throw new Error("RPC unavailable");
   return data.result;
+}
+
+async function batchRpc(calls) {
+  const response = await request(LOG_RPC_URL, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(calls),
+  });
+  return response.json();
 }
 
 function serviceStatus(service) {
@@ -129,7 +137,7 @@ async function dailyReport() {
   const results = await Promise.allSettled([
     getJson(`${MINING_BASE}/hot-wallet/balance`).then(formatWallet),
     getJson(`${MINING_BASE}/pool`).then(formatPool),
-    getSwapSummary(rpc, period).then(formatSwap),
+    getSwapSummary(rpc, period, (start, end) => getBatchedLogs(batchRpc, start, end)).then(formatSwap),
     Promise.all(ENDPOINTS.map(async (endpoint) => `${endpoint.name}: ${await checkHttp(endpoint).catch(() => false) ? "OK" : "FAILED"}`)),
   ]);
   const value = (index, label) => results[index].status === "fulfilled" ? results[index].value : `${label}: unavailable`;
