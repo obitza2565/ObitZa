@@ -1,0 +1,10 @@
+[Unit]
+Description=OBZ daily report at 09:00 Thailand time
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+Unit=obz-daily-report.service
+
+[Install]
+WantedBy=timers.target

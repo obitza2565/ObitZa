@@ -1,0 +1,10 @@
+[Unit]
+Description=Check OBZ services every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+Unit=obz-watchdog.service
+
+[Install]
+WantedBy=timers.target

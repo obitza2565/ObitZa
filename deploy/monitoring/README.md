@@ -1,0 +1,11 @@
+# OBZ operations monitoring
+
+`obz-watchdog.timer` checks the public homepage, Swap, Trade, both APIs, and the nginx, obz-api, and obz-vmining systemd services every five minutes. It only restarts allowlisted services whose systemd state is `inactive` or `failed`, with at least 15 minutes between restart attempts for each service. HTTP failures do not cause restarts. Telegram alerts have an eight-hour per-incident cooldown. State is persisted in `/var/lib/obz-monitor/`.
+
+`obz-daily-report.timer` sends the previous Thailand calendar day's V2 router swap count and nominal input-token fees at 02:00 UTC (09:00 Thailand). Its mining quota and wallet balance are current snapshots. Quota value is not a market-price volume, and nominal fees can differ from actual receipts for transfer-tax tokens. Failed data sources are reported as unavailable. The report uses a public BSC RPC; `OBZ_MONITOR_RPC_URL` can override it for the report service.
+
+The jobs reuse the Telegram settings from `/opt/obz_project/virtual-mining/.env` using the existing dotenv parser; do not copy credentials into this repository or logs. The report reads the payout address and gas balance from the existing local mining API and never accesses wallet keys or sends blockchain transactions. Both jobs run as root because the watchdog restarts the allowlisted services and the existing Telegram configuration is protected.
+
+The files are installed in `/opt/obz-monitor/` and the unit files in `/etc/systemd/system/`. Preview without sending using `node /opt/obz-monitor/runner.cjs preview`. Check timers with `systemctl list-timers 'obz-*'` and logs with `journalctl -u obz-watchdog.service -u obz-daily-report.service`. Disable schedules with `systemctl disable --now obz-watchdog.timer obz-daily-report.timer`.
+
+GitHub Actions runs the committed monitoring and frontend tests for pushes and pull requests. The GitHub Pages deployment waits for those checks; these checks alone cannot stop someone pushing directly to a branch without branch protection and do not deploy the separate VPS website.

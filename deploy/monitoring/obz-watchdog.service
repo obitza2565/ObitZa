@@ -1,0 +1,12 @@
+[Unit]
+Description=OBZ service and website watchdog
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+StateDirectory=obz-monitor
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node /opt/obz-monitor/runner.cjs watchdog
+TimeoutStartSec=300

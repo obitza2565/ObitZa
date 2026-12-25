@@ -1,0 +1,10 @@
+[Unit]
+Description=OBZ daily operations Telegram report
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/node /opt/obz-monitor/runner.cjs report
+TimeoutStartSec=600
