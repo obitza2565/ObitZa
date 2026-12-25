@@ -447,12 +447,23 @@ function findSpotSelection(pairs, from, to) {
   return sell ? { pair: sell, side: 'sell' } : null;
 }
 
+async function twtMarketReference(pair, E6, provider) {
+  if (pair.base !== 'TWT' || !['USDT', 'OBZ'].includes(pair.quote) || !CFG.pancakeRouter) return null;
+  const path = [TOKENS.TWT.address, WBNB, TOKENS.USDT.address];
+  if (pair.quote === 'OBZ') path.push(TOKENS.OBZ.address);
+  const router = new E6.Contract(CFG.pancakeRouter, ['function getAmountsOut(uint256,address[]) view returns (uint256[])'], provider);
+  const amounts = await router.getAmountsOut(E6.parseUnits('1', TOKENS.TWT.decimals), path);
+  const output = amounts[amounts.length - 1];
+  return output > 0n ? output : null;
+}
+
 function initSpotTrade() {
   const pairs = buildSpotPairs(window.OBZ_SWAP_ASSETS);
   const rows = new Map();
   let selected = { base: 'OBZ', quote: 'USDT' };
   let side = 'buy';
   let marketRequest = 0;
+  let watchlistRequest = 0;
 
   function choosePair(pair, nextSide = side) {
     selected = pair;
@@ -507,14 +518,18 @@ function initSpotTrade() {
     const request = ++marketRequest;
     const pair = selected;
     $('marketPrice').textContent = '—';
+    $('marketUnit').textContent = 'Estimated output for 1 unit, after platform fee';
     $('marketRoutes').replaceChildren();
-    if (!SWAP_ROUTER) return;
     try {
       const E6 = await E();
-      const router = new E6.Contract(SWAP_ROUTER, ROUTER_ABI, readProvider());
-      const paths = buildPaths(pair.base, pair.quote);
+      const provider = readProvider();
+      const router = SWAP_ROUTER ? new E6.Contract(SWAP_ROUTER, ROUTER_ABI, provider) : null;
+      const paths = router ? buildPaths(pair.base, pair.quote) : [];
       const amount = E6.parseUnits('1', TOKENS[pair.base].decimals);
-      const results = await Promise.allSettled(paths.map((path) => router.quoteSwap(amount, path)));
+      const [results, reference] = await Promise.all([
+        Promise.allSettled(paths.map((path) => router.quoteSwap(amount, path))),
+        twtMarketReference(pair, E6, provider).catch(() => null),
+      ]);
       if (request !== marketRequest) return;
       let best = 0n;
       results.forEach((result, index) => {
@@ -534,9 +549,12 @@ function initSpotTrade() {
       if (best > 0n) {
         const formatted = fmt(E6.formatUnits(best, TOKENS[pair.quote].decimals), 8);
         $('marketPrice').textContent = `${formatted} ${pair.quote}`;
-        rows.get(`${pair.base}/${pair.quote}`).querySelector('.market-estimate').textContent = formatted;
+      } else if (reference) {
+        $('marketPrice').textContent = `≈ ${fmt(E6.formatUnits(reference, TOKENS[pair.quote].decimals), 8)} ${pair.quote}`;
+        const path = pair.quote === 'OBZ' ? 'TWT → WBNB → USDT → OBZ' : 'TWT → WBNB → USDT';
+        $('marketUnit').textContent = `PancakeSwap reference (${path}); includes pool fees and price impact, excludes platform fee, and is not executable`;
       } else {
-        rows.get(`${pair.base}/${pair.quote}`).querySelector('.market-estimate').textContent = '—';
+        $('marketUnit').textContent = 'Executable quote unavailable';
       }
     } catch (_) {
       if (request === marketRequest) $('marketPrice').textContent = '—';
@@ -544,18 +562,30 @@ function initSpotTrade() {
   }
 
   async function refreshSpotWatchlist() {
-    if (!SWAP_ROUTER) return;
+    const request = ++watchlistRequest;
     try {
       const E6 = await E();
-      const router = new E6.Contract(SWAP_ROUTER, ROUTER_ABI, readProvider());
+      const provider = readProvider();
+      const router = SWAP_ROUTER ? new E6.Contract(SWAP_ROUTER, ROUTER_ABI, provider) : null;
       await Promise.all(pairs.map(async (pair) => {
-        const amount = E6.parseUnits('1', TOKENS[pair.base].decimals);
-        const results = await Promise.allSettled(buildPaths(pair.base, pair.quote).map((path) => router.quoteSwap(amount, path)));
-        const best = results.reduce((value, result) => result.status === 'fulfilled' && result.value.expectedOut > value ? result.value.expectedOut : value, 0n);
-        rows.get(`${pair.base}/${pair.quote}`).querySelector('.market-estimate').textContent = best > 0n ? fmt(E6.formatUnits(best, TOKENS[pair.quote].decimals), 8) : '—';
+        let value = null;
+        let reference = false;
+        try {
+          if (pair.base === 'TWT') {
+            value = await twtMarketReference(pair, E6, provider);
+            reference = true;
+          } else if (router) {
+            const amount = E6.parseUnits('1', TOKENS[pair.base].decimals);
+            const results = await Promise.allSettled(buildPaths(pair.base, pair.quote).map((path) => router.quoteSwap(amount, path)));
+            value = results.reduce((best, result) => result.status === 'fulfilled' && result.value.expectedOut > best ? result.value.expectedOut : best, 0n);
+          }
+        } catch (_) { value = null; }
+        if (request !== watchlistRequest) return;
+        const price = rows.get(`${pair.base}/${pair.quote}`).querySelector('.market-estimate');
+        price.textContent = value > 0n ? (reference ? '≈ ' : '') + fmt(E6.formatUnits(value, TOKENS[pair.quote].decimals), 8) + (reference ? '*' : '') : '—';
       }));
     } catch (_) {
-      for (const row of rows.values()) row.querySelector('.market-estimate').textContent = '—';
+      if (request === watchlistRequest) for (const row of rows.values()) row.querySelector('.market-estimate').textContent = '—';
     }
   }
 

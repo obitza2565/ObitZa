@@ -8,8 +8,8 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'trade.html'), 'utf8');
 
 test('spot trade loads the shared live engine and removes simulated futures', () => {
   assert.match(html, /data-view="trade"/);
-  assert.match(html, /src="swap-assets\.js\?v=twt1"/);
-  assert.match(html, /src="spot-engine\.js\?v=twt1"/);
+  assert.match(html, /src="swap-assets\.js\?v=twt2"/);
+  assert.match(html, /src="spot-engine\.js\?v=twt2"/);
   assert.match(html, /Buy \(ซื้อ\)/);
   assert.match(html, /Sell \(ขาย\)/);
   for (const value of [25, 50, 75, 100]) assert.match(html, new RegExp(`data-percent="${value}"`));
@@ -70,6 +70,9 @@ test('TWT markets and both directions resolve to the correct Trade pair', () => 
   const token = assets.find((asset) => asset.symbol === 'TWT');
   assert.equal(token.address.toLowerCase(), '0x4b0f1812e5df2a09796481ff14017e6005508003');
   assert.equal(token.decimals, 18);
+  for (const symbol of ['TWT', 'ADA', 'LINK']) {
+    assert.match(assets.find((asset) => asset.symbol === symbol).icon, /^https:\/\/raw\.githubusercontent\.com\/trustwallet\/assets\//);
+  }
   const engine = fs.readFileSync(path.join(__dirname, '..', 'spot-engine.js'), 'utf8');
   const first = engine.indexOf('function buildSpotPairs(');
   const last = engine.indexOf('function initSpotTrade()', first);
@@ -110,4 +113,61 @@ test('connecting a wallet refreshes the trading button state immediately', async
   await connectWallet();
   assert.equal(context.state.address, '0xwallet');
   assert.equal(updates, 1);
+});
+
+test('TWT reference prices use the requested BSC PancakeSwap paths', async () => {
+  const engine = fs.readFileSync(path.join(__dirname, '..', 'spot-engine.js'), 'utf8');
+  const first = engine.indexOf('async function twtMarketReference(');
+  const last = engine.indexOf('function initSpotTrade()', first);
+  const calls = [];
+  const context = {
+    CFG: { pancakeRouter: 'router' }, WBNB: 'wbnb',
+    TOKENS: { TWT: { address: 'twt', decimals: 18 }, USDT: { address: 'usdt' }, OBZ: { address: 'obz' } },
+  };
+  const reference = vm.runInNewContext(engine.slice(first, last) + '\ntwtMarketReference', context);
+  const E6 = {
+    parseUnits: (amount, decimals) => { assert.equal(amount, '1'); assert.equal(decimals, 18); return 10n ** 18n; },
+    Contract: class { async getAmountsOut(amount, route) { calls.push(Array.from(route)); return [amount, 42n]; } },
+  };
+  assert.equal(await reference({ base: 'TWT', quote: 'USDT' }, E6, {}), 42n);
+  assert.equal(await reference({ base: 'TWT', quote: 'OBZ' }, E6, {}), 42n);
+  assert.equal(await reference({ base: 'BNB', quote: 'USDT' }, E6, {}), null);
+  assert.deepEqual(calls, [['twt', 'wbnb', 'usdt'], ['twt', 'wbnb', 'usdt', 'obz']]);
+  const zeroOutput = { ...E6, Contract: class { async getAmountsOut() { return [1n, 0n]; } } };
+  assert.equal(await reference({ base: 'TWT', quote: 'USDT' }, zeroOutput, {}), null);
+  const unavailable = { ...E6, Contract: class { async getAmountsOut() { throw new Error('RPC unavailable'); } } };
+  await assert.rejects(reference({ base: 'TWT', quote: 'USDT' }, unavailable, {}), /RPC unavailable/);
+});
+
+test('watchlist isolates reference failures and ignores stale refreshes', async () => {
+  const engine = fs.readFileSync(path.join(__dirname, '..', 'spot-engine.js'), 'utf8');
+  const first = engine.indexOf('  async function refreshSpotWatchlist()');
+  const last = engine.indexOf("  $('buyTab').addEventListener", first);
+  assert.ok(first >= 0 && last > first);
+  const prices = new Map([['TWT/USDT', { textContent: '' }], ['TWT/OBZ', { textContent: '' }], ['OBZ/USDT', { textContent: '' }]]);
+  const rows = new Map(Array.from(prices, ([key, price]) => [key, { querySelector: () => price }]));
+  let resolveFirst;
+  let calls = 0;
+  const context = {
+    SWAP_ROUTER: 'router', ROUTER_ABI: [], rows, readProvider: () => ({}),
+    pairs: [{ base: 'TWT', quote: 'USDT' }, { base: 'TWT', quote: 'OBZ' }, { base: 'OBZ', quote: 'USDT' }],
+    TOKENS: { TWT: { decimals: 18 }, OBZ: { decimals: 18 }, USDT: { decimals: 18 } },
+    twtMarketReference: async (pair) => {
+      if (pair.quote === 'OBZ') throw new Error('no liquidity');
+      calls++;
+      return calls === 1 ? new Promise((resolve) => { resolveFirst = resolve; }) : 20n;
+    },
+    E: async () => ({ Contract: class { async quoteSwap() { return { expectedOut: 30n }; } }, parseUnits: () => 1n, formatUnits: (value) => String(value) }),
+    buildPaths: () => [[]], fmt: (value) => value,
+  };
+  const refresh = vm.runInNewContext('let watchlistRequest = 0;\n' + engine.slice(first, last) + '\nrefreshSpotWatchlist', context);
+  const old = refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  await refresh();
+  resolveFirst(10n);
+  await old;
+  assert.equal(prices.get('TWT/USDT').textContent, '≈ 20*');
+  assert.equal(prices.get('TWT/OBZ').textContent, '—');
+  assert.equal(prices.get('OBZ/USDT').textContent, '30');
+  assert.match(html, /including pool fees and price impact; excludes platform fee and is not an executable quote/);
 });
