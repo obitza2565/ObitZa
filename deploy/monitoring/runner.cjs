@@ -23,7 +23,9 @@ const LOG_BLOCK_RANGE = Number(process.env.OBZ_MONITOR_LOG_BLOCK_RANGE || 2000);
 const STATE_PATH = "/var/lib/obz-monitor/watchdog.json";
 
 async function request(url, options = {}) {
-  const response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(10000) });
+  const timeout = AbortSignal.timeout(10000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const response = await fetch(url, { ...options, redirect: "error", signal });
   if (!response.ok) throw new Error("request failed");
   return response;
 }
@@ -32,19 +34,19 @@ async function getJson(url) {
   return (await request(url)).json();
 }
 
-async function rpc(method, params) {
+async function rpc(method, params, signal) {
   const response = await request(RPC_URL, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal,
   });
   const data = await response.json();
   if (data.error || data.result === undefined || data.result === null) throw new Error("RPC unavailable");
   return data.result;
 }
 
-async function batchRpc(calls) {
+async function batchRpc(calls, signal) {
   const response = await request(LOG_RPC_URL, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(calls),
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(calls), signal,
   });
   return response.json();
 }
@@ -131,6 +133,7 @@ async function watchdog() {
 
 async function dailyReport() {
   const period = thaiYesterday(Date.now());
+  const chainTimeout = AbortSignal.timeout(180000);
   const health = SERVICES.map((service) => `${service}: ${serviceStatus(service)}`).join(", ");
   const disk = fs.statfsSync("/");
   const freeDisk = (Number(disk.bavail) * Number(disk.bsize) / 1024 ** 3).toFixed(1);
@@ -138,7 +141,10 @@ async function dailyReport() {
   const results = await Promise.allSettled([
     getJson(`${MINING_BASE}/hot-wallet/balance`).then(formatWallet),
     getJson(`${MINING_BASE}/pool`).then(formatPool),
-    getSwapSummary(rpc, period, (start, end) => getBatchedLogs(batchRpc, start, end, LOG_BLOCK_RANGE)).then(formatSwap),
+    getSwapSummary(
+      (method, params) => rpc(method, params, chainTimeout), period,
+      (start, end) => getBatchedLogs((calls) => batchRpc(calls, chainTimeout), start, end, LOG_BLOCK_RANGE)
+    ).then(formatSwap),
     Promise.all(ENDPOINTS.map(async (endpoint) => `${endpoint.name}: ${await checkHttp(endpoint).catch(() => false) ? "OK" : "FAILED"}`)),
   ]);
   const value = (index, label) => results[index].status === "fulfilled" ? results[index].value : `${label}: unavailable`;
