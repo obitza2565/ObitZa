@@ -33,7 +33,8 @@ async function firstBlockAtOrAfter(rpc, timestamp, latest) {
   return low;
 }
 
-async function getBatchedLogs(batchRpc, start, end) {
+async function getBatchedLogs(batchRpc, start, end, blockRange = 2000) {
+  if (!Number.isInteger(blockRange) || blockRange < 1 || blockRange > 10000) throw new Error("invalid log range");
   const chain = await batchRpc([{ jsonrpc: "2.0", id: 0, method: "eth_chainId", params: [] }]);
   if (!Array.isArray(chain) || chain.length !== 1 || chain[0].id !== 0 || chain[0].result !== "0x38") throw new Error("wrong log chain");
   const logs = [];
@@ -41,7 +42,7 @@ async function getBatchedLogs(batchRpc, start, end) {
   for (let from = start; from < end;) {
     const calls = [];
     for (let index = 0; index < 20 && from < end; index++) {
-      const to = Math.min(end - 1, from + 49);
+      const to = Math.min(end - 1, from + blockRange - 1);
       calls.push({ jsonrpc: "2.0", id: nextId++, method: "eth_getLogs", params: [{
         address: ROUTER, topics: [SWAP_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`,
       }] });

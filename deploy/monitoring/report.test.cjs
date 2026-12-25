@@ -41,11 +41,12 @@ test("batched log requests cover the complete range and reject incomplete replie
     ranges.push(call.params[0]);
     return { id: call.id, result: [] };
   }).reverse();
-  assert.deepEqual(await getBatchedLogs(batchRpc, 5, 1106), []);
+  assert.deepEqual(await getBatchedLogs(batchRpc, 5, 1106, 50), []);
   assert.equal(ranges.length, 23);
   assert.equal(ranges[0].fromBlock, "0x5");
   assert.equal(ranges[22].toBlock, "0x451");
   await assert.rejects(getBatchedLogs(async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : [], 5, 6), /incomplete/);
-  await assert.rejects(getBatchedLogs(async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : calls.map(() => ({ id: calls[0].id, result: [] })), 5, 105), /invalid/);
+  await assert.rejects(getBatchedLogs(async (calls) => calls[0].method === "eth_chainId" ? [{ id: 0, result: "0x38" }] : calls.map(() => ({ id: calls[0].id, result: [] })), 5, 105, 50), /invalid/);
   await assert.rejects(getBatchedLogs(async () => [{ id: 0, result: "0x1" }], 5, 6), /wrong log chain/);
+  await assert.rejects(getBatchedLogs(batchRpc, 5, 6, 0), /invalid log range/);
 });

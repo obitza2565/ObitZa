@@ -6,5 +6,6 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=root
+EnvironmentFile=-/etc/obz-monitor/report.env
 ExecStart=/usr/bin/node /opt/obz-monitor/runner.cjs report
 TimeoutStartSec=600

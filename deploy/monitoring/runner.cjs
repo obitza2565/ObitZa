@@ -18,7 +18,8 @@ const ENDPOINTS = [
 ];
 const MINING_BASE = "http://127.0.0.1:4100/api/vmining";
 const RPC_URL = process.env.OBZ_MONITOR_RPC_URL || "https://bsc-rpc.publicnode.com";
-const LOG_RPC_URL = process.env.OBZ_MONITOR_LOG_RPC_URL || "https://1rpc.io/bnb";
+const LOG_RPC_URL = process.env.OBZ_MONITOR_LOG_RPC_URL || RPC_URL;
+const LOG_BLOCK_RANGE = Number(process.env.OBZ_MONITOR_LOG_BLOCK_RANGE || 2000);
 const STATE_PATH = "/var/lib/obz-monitor/watchdog.json";
 
 async function request(url, options = {}) {
@@ -137,7 +138,7 @@ async function dailyReport() {
   const results = await Promise.allSettled([
     getJson(`${MINING_BASE}/hot-wallet/balance`).then(formatWallet),
     getJson(`${MINING_BASE}/pool`).then(formatPool),
-    getSwapSummary(rpc, period, (start, end) => getBatchedLogs(batchRpc, start, end)).then(formatSwap),
+    getSwapSummary(rpc, period, (start, end) => getBatchedLogs(batchRpc, start, end, LOG_BLOCK_RANGE)).then(formatSwap),
     Promise.all(ENDPOINTS.map(async (endpoint) => `${endpoint.name}: ${await checkHttp(endpoint).catch(() => false) ? "OK" : "FAILED"}`)),
   ]);
   const value = (index, label) => results[index].status === "fulfilled" ? results[index].value : `${label}: unavailable`;
