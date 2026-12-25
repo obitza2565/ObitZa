@@ -13,6 +13,11 @@
     }
     *{box-sizing:border-box;margin:0;padding:0;}
     body{font-family:Inter,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+    .wallet-dialog{width:min(380px,calc(100% - 32px));margin:auto;padding:20px;border:1px solid var(--line);border-radius:8px;background:#0a1530;color:var(--text);}
+    .wallet-dialog::backdrop{background:rgba(0,0,0,0.7);}
+    .wallet-dialog h2{font-size:18px;margin-bottom:16px;}
+    .wallet-dialog button{width:100%;padding:13px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,0.04);color:var(--text);text-align:left;font:inherit;cursor:pointer;}
+    .wallet-dialog button:hover,.wallet-dialog button:focus-visible{border-color:var(--cyan);}
 
     /* NAV */
     nav{position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;align-items:center;padding:0 36px;height:60px;background:rgba(3,11,26,0.96);border-bottom:1px solid var(--line);backdrop-filter:blur(14px);}
@@ -23,7 +28,8 @@
     .nav-actions{display:flex;gap:10px;align-items:center;}
     .btn{padding:7px 16px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,0.04);color:var(--text);font-weight:700;cursor:pointer;font-size:13px;text-decoration:none;transition:0.15s;}
     .btn:hover{border-color:var(--cyan);}
-    .btn.primary{background:linear-gradient(90deg,var(--cyan),var(--purple));border:0;color:#fff;box-shadow:0 0 18px rgba(103,232,249,0.18);}
+    .btn.primary{background:#67e8f9;border:1px solid #67e8f9;color:#05202a;}
+    .mining-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:end;}
 
     /* PAGE */
     .page{max-width:1280px;margin:0 auto;padding:32px 28px 60px;}
@@ -46,7 +52,7 @@
     .tag.purple{background:rgba(168,85,247,0.14);color:var(--purple);}
 
     /* KPI */
-    .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px;}
+    .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
     .kpi{padding:18px 20px;border-radius:18px;background:var(--panel);border:1px solid var(--line);position:relative;overflow:hidden;}
     .kpi::after{content:'';position:absolute;right:-18px;bottom:-18px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(103,232,249,0.08),transparent 70%);}
     .kpi .icon{font-size:22px;margin-bottom:10px;}
@@ -95,9 +101,20 @@
     .wc-sub{font-size:13px;color:var(--muted);margin-top:4px;}
     .wc-actions{display:flex;gap:10px;}
     .wbtn{padding:10px 22px;border-radius:10px;border:0;font-weight:700;font-size:14px;cursor:pointer;transition:0.18s;}
-    .wbtn.primary{background:linear-gradient(90deg,var(--cyan),var(--purple));color:#fff;box-shadow:0 0 18px rgba(103,232,249,0.2);}
+    .wbtn.primary{background:#67e8f9;color:#05202a;}
     .wbtn.outline{background:rgba(255,255,255,0.06);border:1px solid var(--line);color:var(--text);}
     .wbtn:hover{transform:translateY(-1px);}
+    .wbtn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none;transform:none;}
+    .table-scroll{width:100%;overflow-x:auto;}
+    .history-table{min-width:660px;}
+    .history-table td{padding-top:15px;padding-bottom:15px;vertical-align:middle;}
+    .history-status{display:inline-block;padding:5px 9px;border-radius:4px;font-size:12px;font-weight:700;white-space:nowrap;}
+    .history-status.paid{background:#123b31;color:#83edbd;}
+    .history-status.pending{background:#493b12;color:#ffe192;}
+    .history-status.review{background:#503015;color:#ffd2a0;}
+    .history-status.failed{background:#4b2229;color:#ffb6bc;}
+    .history-empty{text-align:center;color:var(--muted);padding:28px 12px;}
+    .history-link{color:var(--cyan);font-weight:700;}
 
     /* PROGRESS BAR */
     .pbar-wrap{margin-bottom:12px;}
@@ -115,9 +132,9 @@
     }
       /* ─── MOBILE RESPONSIVE ─── */
     @media (max-width: 768px) {
-      nav { padding: 0 16px; }
-      .nav-links { display: none; }
-      .nav-actions { gap: 6px; }
+        nav { height: auto; min-height: 60px; padding: 8px 16px; flex-wrap: wrap; gap: 8px; }
+        .nav-links { display: flex; order: 3; width: 100%; justify-content: center; flex-wrap: wrap; gap: 8px 18px; padding: 4px 0; }
+        .nav-actions { flex: 1; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
       .nav-actions .btn { padding: 6px 10px; font-size: 12px; }
       .hero { padding: 110px 16px 48px; }
       .hero h1 { font-size: 2rem; }
@@ -145,6 +162,7 @@
       .team-grid { grid-template-columns: 1fr 1fr; }
       .miner-item { flex-wrap: wrap; }
       .wc-row { flex-direction: column; }
+      .mining-controls { grid-template-columns: 1fr; }
       .wc-actions { flex-wrap: wrap; }
       .wbtn { flex: 1; min-width: 100px; }
       .withdraw-card { padding: 16px; }
@@ -191,14 +209,15 @@
   <div class="nav-links">
     <a href="index.html">Markets</a>
     <a href="trade.html">Trade</a>
+    <a href="swap.html">🔁 Swap</a>
     <a href="mining.html" class="active">⛏️ Mining</a>
     <a href="leaderboard.html">🏆 Leaderboard</a>
     <a href="admin.html">Admin</a>
   </div>
   <div class="nav-actions">
-    <div style="padding:6px 10px;border-radius:999px;background:rgba(242,198,76,0.12);border:1px solid rgba(242,198,76,0.35);color:#f2c64c;font-size:11px;font-weight:800;letter-spacing:0.05em;">BNB CHAIN</div>
+    <div style="padding:6px 10px;border-radius:999px;background:rgba(242,198,76,0.12);border:1px solid rgba(242,198,76,0.35);color:#f2c64c;font-size:11px;font-weight:800;letter-spacing:0.05em;">BSC MAINNET</div>
     <button class="btn" onclick="navigator.clipboard.writeText('0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7').then(()=>{const t=this.textContent;this.textContent='Copied ✓';setTimeout(()=>this.textContent=t,1400);});">Copy Contract</button>
-    <button class="btn" onclick="if(window.ethereum){window.ethereum.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:'0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7',symbol:'OBZ',decimals:18,image:'https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png'}}}).then(()=>{const t=this.textContent;this.textContent='Added ✓';setTimeout(()=>this.textContent=t,1400);}).catch(()=>{});}else{alert('MetaMask not found. Please install MetaMask.');}">Add OBZ</button>
+    <button class="btn" id="addObzBtn">Add OBZ</button>
     <a class="btn" href="index.html">← Home</a>
     <a class="btn primary" href="trade.html">Trade Now</a>
   </div>
@@ -210,50 +229,42 @@
   <div class="page-header">
     <div>
       <div class="page-title">⛏️ Mining Dashboard</div>
-      <div class="page-sub">Track your mined coins, hashrate, and rewards in real time</div>
+      <div class="page-sub">ยอดรางวัลและสถานะการขุด OBZ จากเซิร์ฟเวอร์</div>
     </div>
-    <div class="live-badge"><div class="live-dot"></div>Live · updates every 8s</div>
+    <div class="live-badge"><div class="live-dot"></div>อัปเดตทุก 8 วินาทีเมื่อเชื่อมต่อ</div>
   </div>
 
   <div class="panel" style="margin-bottom:20px;">
     <div class="panel-head">
       <h3>🌍 Public Mining</h3>
-      <span class="tag purple" id="mineStatus">Ready to mine</span>
+      <span class="tag purple" id="mineStatus">พร้อมเริ่มขุด</span>
     </div>
-    <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:10px;align-items:end;">
+    <div class="mining-controls">
       <div>
         <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:5px;">Wallet Address</label>
-        <input id="mineWallet" placeholder="0x..." style="width:100%;padding:10px 12px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text);"/>
-      </div>
-      <div>
-        <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:5px;">Hashrate (MH/s)</label>
-        <input id="mineHashrate" type="number" min="1" step="0.1" value="180" style="width:100%;padding:10px 12px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text);"/>
-      </div>
-      <div>
-        <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:5px;">API Base URL</label>
-        <input id="mineApiBase" placeholder="https://your-mining-api.example.com" style="width:100%;padding:10px 12px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text);"/>
+        <input id="mineWallet" placeholder="0x..." readonly style="width:100%;padding:10px 12px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text);"/>
       </div>
       <button class="wbtn outline" id="connectWalletBtn" style="height:42px;">🔗 Connect Wallet</button>
       <button class="wbtn primary" id="startMiningBtn" style="height:42px;">▶ Start Mining</button>
     </div>
-    <div style="margin-top:10px;font-size:12px;color:var(--muted);" id="mineHint">Connect your wallet and start mining — rewards accrue over time, synced every 8 seconds</div>
+    <div style="margin-top:10px;font-size:12px;color:var(--muted);" id="mineHint">เชื่อม wallet แล้วเริ่มขุด รางวัลคำนวณตามอัตราที่เซิร์ฟเวอร์กำหนด · อัปเดตทุก 8 วินาที</div>
   </div>
 
   <!-- WITHDRAW CARD -->
   <div class="withdraw-card">
     <div class="wc-row">
       <div>
-        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;">Total Mined Balance</div>
-        <div class="wc-bal" id="totalReward">4.8241 OBZ</div>
-        <div class="wc-sub">≈ <span id="totalUSD">$20.36</span> USD · mined today <span id="todayReward" style="color:var(--green)">+0.0842 OBZ</span></div>
+        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;">ยอด OBZ ที่ถอนได้</div>
+        <div class="wc-bal" id="totalReward">— OBZ</div>
+        <div class="wc-sub">มูลค่าอ้างอิง <span id="totalUSD">—</span> USDT</div>
       </div>
       <div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Total Hashrate: <span id="totalHash" style="color:var(--cyan);font-weight:700;">284.6 MH/s</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">อัตรารางวัล: <span id="totalHash" style="color:var(--cyan);font-weight:700;">— OBZ/hr</span></div>
         <div class="wc-actions">
-          <button class="wbtn primary" id="withdrawBtn">💸 Withdraw OBZ</button>
-          <button class="wbtn outline">📊 History</button>
-          <button class="wbtn outline">🔄 Reinvest</button>
+          <button class="wbtn primary" id="withdrawBtn" disabled>💸 ถอน OBZ</button>
+          <a class="wbtn outline" href="#withdrawalHistory" style="text-decoration:none;">📊 ประวัติ</a>
         </div>
+        <div id="withdrawAvailability" class="wc-sub" role="status">เชื่อมต่อกระเป๋าเพื่อดูสถานะการถอน</div>
       </div>
     </div>
   </div>
@@ -262,183 +273,67 @@
   <div class="kpi-row">
     <div class="kpi">
       <div class="icon">⚡</div>
-      <div class="lbl">Hashrate</div>
-      <div class="val" id="k-hash">284.6 MH/s</div>
-      <div class="chg up">▲ +4.2% vs yesterday</div>
+    <div class="lbl">อัตรารางวัล</div>
+      <div class="val" id="k-hash">— OBZ/hr</div>
+      <div class="chg" style="color:var(--muted)">อัตราตามเซิร์ฟเวอร์</div>
     </div>
     <div class="kpi">
       <div class="icon">🪙</div>
-      <div class="lbl">OBZ Mined Today</div>
-      <div class="val" id="k-today">0.0842</div>
-      <div class="chg up">▲ +12.1% avg</div>
+      <div class="lbl">OBZ ขุดสะสม</div>
+      <div class="val" id="k-mined">— OBZ</div>
+      <div class="chg" style="color:var(--muted)">ยอดสะสมของรอบการขุด</div>
     </div>
     <div class="kpi">
       <div class="icon">💰</div>
-      <div class="lbl">Today's Value</div>
-      <div class="val" id="k-usd">$0.355</div>
-      <div class="chg up">▲ OBZ $4.22/coin</div>
-    </div>
-    <div class="kpi">
-      <div class="icon">🌡️</div>
-      <div class="lbl">Avg GPU Temp</div>
-      <div class="val" id="k-temp">68°C</div>
-      <div class="chg up">✓ Normal</div>
+      <div class="lbl">โควตาพูลคงเหลือวันนี้</div>
+      <div class="val" id="k-remaining">— OBZ</div>
+      <div class="chg" style="color:var(--muted)">รวมผู้ขุดทั้งหมด</div>
     </div>
     <div class="kpi">
       <div class="icon">🖥️</div>
-      <div class="lbl">Miners Online</div>
-      <div class="val" id="k-miners">5 / 5</div>
-      <div class="chg up">● All online</div>
+      <div class="lbl">ผู้ขุดที่กำลังทำงาน</div>
+      <div class="val" id="k-miners">—</div>
+      <div class="chg" style="color:var(--muted)">ทั้งพูล</div>
     </div>
   </div>
 
-  <!-- HASHRATE CHART + MINERS -->
-  <div class="grid-2">
-    <div class="panel">
+  <div class="panel" style="margin-bottom:20px;">
       <div class="panel-head">
-        <h3>📈 Hashrate 24 Hours</h3>
-        <div style="display:flex;gap:8px;">
-          <span class="tag cyan" id="avgHash">Avg 276.4 MH/s</span>
-          <span class="tag green">+4.2%</span>
-        </div>
+        <h3>🪙 เหรียญที่ขุดได้ทั้งหมด</h3>
+        <span class="tag cyan">OBZ</span>
       </div>
-      <div class="hash-chart" id="hashChart"></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:8px;">
-        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <h3>🖥️ Miner Devices</h3>
-        <span class="tag green" id="minerOnline">5 Online</span>
-      </div>
-      <div class="miner-list" id="minerList">
-        <div class="miner-item">
-          <div class="miner-led on"></div>
-          <div><div class="miner-name">Rig-001 (RTX 4090 ×3)</div><div class="miner-meta">Worker: rig001 · OBZ-Pool</div></div>
-          <div style="text-align:right"><div class="miner-hash" id="r1h">124.2 MH/s</div><div class="miner-temp" id="r1t">65°C · 98W</div></div>
-        </div>
-        <div class="miner-item">
-          <div class="miner-led on"></div>
-          <div><div class="miner-name">Rig-002 (RX 7900 ×4)</div><div class="miner-meta">Worker: rig002 · OBZ-Pool</div></div>
-          <div style="text-align:right"><div class="miner-hash" id="r2h">88.4 MH/s</div><div class="miner-temp" id="r2t">71°C · 120W</div></div>
-        </div>
-        <div class="miner-item">
-          <div class="miner-led on"></div>
-          <div><div class="miner-name">Rig-003 (RTX 3080 ×2)</div><div class="miner-meta">Worker: rig003 · OBZ-Pool</div></div>
-          <div style="text-align:right"><div class="miner-hash" id="r3h">42.1 MH/s</div><div class="miner-temp" id="r3t">68°C · 85W</div></div>
-        </div>
-        <div class="miner-item">
-          <div class="miner-led warn"></div>
-          <div><div class="miner-name">Rig-004 (RTX 4070 ×2)</div><div class="miner-meta">Worker: rig004 · OBZ-Pool</div></div>
-          <div style="text-align:right"><div class="miner-hash" id="r4h">21.8 MH/s</div><div class="miner-temp" id="r4t" style="color:var(--yellow)">78°C · 95W</div></div>
-        </div>
-        <div class="miner-item">
-          <div class="miner-led on"></div>
-          <div><div class="miner-name">Rig-005 (RTX 4080 ×1)</div><div class="miner-meta">Worker: rig005 · OBZ-Pool</div></div>
-          <div style="text-align:right"><div class="miner-hash" id="r5h">8.1 MH/s</div><div class="miner-temp" id="r5t">62°C · 72W</div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- COINS TABLE + REWARDS CHART -->
-  <div class="grid-2">
-    <div class="panel">
-      <div class="panel-head">
-        <h3>🪙 Mined Coins</h3>
-        <span class="tag cyan">Live updates</span>
-      </div>
-      <table>
+      <div class="table-scroll"><table>
         <thead>
-          <tr><th>Coin</th><th>Mined</th><th>USD Value</th><th>Today</th><th>Status</th></tr>
+          <tr><th>เหรียญ</th><th>ถอนได้</th><th>มูลค่าอ้างอิง</th><th>ขุดสะสม</th><th>สถานะ</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td><div class="coin-cell"><img src="obz-token.svg" alt="OBZ gold token" class="coin-icon" style="object-fit:cover;padding:0;border:0;background:transparent;width:32px;height:32px;"/><div><div style="font-weight:700">OBZ Token</div><div style="font-size:11px;color:var(--muted)">Native · OBZ-Pool · <a href='https://bscscan.com/token/0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7' target='_blank' style='color:var(--green);text-decoration:none;font-size:10px;'>BNB Chain ✓</a></div></div></div></td>
-            <td style="font-weight:700" id="obzAmount">4.8241</td>
-            <td style="color:var(--cyan)" id="obzUSD">$20.36</td>
-            <td style="color:var(--green)" id="obzToday">+0.0842</td>
-            <td><span class="tag green">Mining</span></td>
-          </tr>
-          <tr>
-            <td><div class="coin-cell"><img src="btc.svg" alt="Bitcoin" class="coin-icon" style="object-fit:cover;padding:0;border:0;background:transparent;width:32px;height:32px;"/><div><div style="font-weight:700">BTC</div><div style="font-size:11px;color:var(--muted)">Bitcoin · Merged</div></div></div></td>
-            <td style="font-weight:700">0.000124</td>
-            <td style="color:var(--cyan)">$7.61</td>
-            <td style="color:var(--green)">+0.0000082</td>
-            <td><span class="tag cyan">Merged</span></td>
-          </tr>
-          <tr>
-            <td><div class="coin-cell"><img src="eth.svg" alt="Ethereum" class="coin-icon" style="object-fit:cover;padding:0;border:0;background:transparent;width:32px;height:32px;"/><div><div style="font-weight:700">ETH</div><div style="font-size:11px;color:var(--muted)">Ethereum · Legacy</div></div></div></td>
-            <td style="font-weight:700">0.00248</td>
-            <td style="color:var(--cyan)">$7.97</td>
-            <td style="color:var(--muted)">+0.00021</td>
-            <td><span class="tag orange">Paused</span></td>
+            <td><div class="coin-cell"><img src="https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png" alt="OBZ token logo" class="coin-icon" style="object-fit:cover;padding:0;border:0;background:transparent;width:32px;height:32px;"/><div><div style="font-weight:700">OBZ Token</div><div style="font-size:11px;color:var(--muted)">Native · OBZ-Pool · <a href='https://bscscan.com/token/0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7' target='_blank' style='color:var(--green);text-decoration:none;font-size:10px;'>BNB Chain ✓</a></div></div></div></td>
+            <td style="font-weight:700" id="obzAmount">—</td>
+            <td style="color:var(--cyan)" id="obzUSD">—</td>
+            <td style="color:var(--green)" id="obzMined">—</td>
+            <td><span class="tag cyan" id="obzStatus">รอเชื่อมต่อ</span></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       <div style="margin-top:18px;">
-        <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.06em;">Total USD Value</div>
-        <div style="font-size:1.8rem;font-weight:900;color:var(--cyan)" id="totalAllUSD">$35.94</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;">Pending withdrawal · min 1 OBZ ($1.00)</div>
+        <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.06em;">มูลค่า OBZ ที่ถอนได้ (USDT อ้างอิง)</div>
+        <div style="font-size:1.8rem;font-weight:900;color:var(--cyan)" id="totalAllUSD">—</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">ยอดถอนต้องไม่เกินยอด OBZ ที่ถอนได้</div>
       </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <h3>📊 OBZ Mined (7 days)</h3>
-        <span class="tag green" id="weekTotal">Total 0.592 OBZ</span>
-      </div>
-      <div class="reward-bars" id="rewardBars"></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:8px;" id="dayLabels"></div>
-
-      <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px;">
-        <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:12px;">Pool Statistics</div>
-        <div class="pbar-wrap">
-          <div class="pbar-head"><span>Pool Hashrate Share</span><span style="color:var(--cyan)">3.2%</span></div>
-          <div class="pbar"><div class="pbar-fill" style="width:3.2%;background:var(--cyan)"></div></div>
-        </div>
-        <div class="pbar-wrap">
-          <div class="pbar-head"><span>Block Found Rate</span><span style="color:var(--green)">96.4%</span></div>
-          <div class="pbar"><div class="pbar-fill" style="width:96.4%;background:var(--green)"></div></div>
-        </div>
-        <div class="pbar-wrap">
-          <div class="pbar-head"><span>Network Difficulty</span><span style="color:var(--orange)">68%</span></div>
-          <div class="pbar"><div class="pbar-fill" style="width:68%;background:var(--orange)"></div></div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;font-size:12px;">
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--line);">
-            <div style="color:var(--muted)">Pool Fee</div><div style="font-weight:700;margin-top:3px;">1.0%</div>
-          </div>
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--line);">
-            <div style="color:var(--muted)">Payout Method</div><div style="font-weight:700;margin-top:3px;">PPLNS</div>
-          </div>
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--line);">
-            <div style="color:var(--muted)">Min Payout</div><div style="font-weight:700;margin-top:3px;">1 OBZ</div>
-          </div>
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--line);">
-            <div style="color:var(--muted)">Next Payout</div><div style="font-weight:700;color:var(--green);margin-top:3px;" id="nextPayout">02:14:38</div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 
-  <!-- HISTORY TABLE -->
-  <div class="panel">
+  <div class="panel" id="withdrawalHistory">
     <div class="panel-head">
-      <h3>📋 Reward History</h3>
-      <div style="display:flex;gap:8px;">
-        <span class="tag cyan">Last 30 days</span>
-        <button class="btn" style="padding:4px 12px;font-size:12px;">Export CSV</button>
-      </div>
+      <h3>📋 สถานะการถอน OBZ</h3>
+      <span class="tag cyan">หน้านี้</span>
     </div>
-    <table>
-      <thead><tr><th>Date</th><th>Coin</th><th>Amount</th><th>USD Value</th><th>Hashrate</th><th>Block</th><th>Status</th></tr></thead>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:14px;">แสดงผลคำขอถอนในขณะที่เปิดหน้านี้เท่านั้น ระบบยังไม่รองรับการเรียกประวัติย้อนหลังหรืออัปเดตสถานะภายหลัง</p>
+    <div class="table-scroll"><table class="history-table">
+      <thead><tr><th>วันที่</th><th>จำนวนที่ขอ</th><th>ค่าธรรมเนียม</th><th>รับสุทธิ</th><th>สถานะ ณ เวลาที่ส่ง</th><th>ธุรกรรม</th></tr></thead>
       <tbody id="historyTable"></tbody>
-    </table>
+    </table></div>
   </div>
 
 </div><!-- end page -->
@@ -447,41 +342,52 @@
 <div id="withdrawModal" style="display:none;position:fixed;inset:0;background:rgba(3,11,26,0.85);backdrop-filter:blur(10px);z-index:9999;align-items:center;justify-content:center;">
   <div style="background:linear-gradient(135deg,rgba(6,14,32,0.98),rgba(14,28,60,0.98));border:1px solid rgba(103,232,249,0.26);border-radius:24px;padding:30px 28px;width:400px;max-width:96vw;box-shadow:0 40px 80px rgba(0,0,0,0.5);animation:mUp 0.2s ease;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-      <h3 style="font-size:1.1rem;color:var(--cyan);">💸 Withdraw OBZ</h3>
+      <h3 style="font-size:1.1rem;color:var(--cyan);">💸 ถอน OBZ</h3>
       <button onclick="document.getElementById('withdrawModal').style.display='none'" style="background:rgba(255,255,255,0.07);border:1px solid var(--line);color:var(--muted);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div style="padding:14px;border-radius:12px;background:rgba(103,232,249,0.06);border:1px solid rgba(103,232,249,0.16);margin-bottom:16px;">
-      <div style="font-size:12px;color:var(--muted);">Available to withdraw</div>
-      <div style="font-size:1.8rem;font-weight:900;color:var(--cyan);margin-top:4px;" id="modalBalance">4.8241 OBZ</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px;">≈ $20.36 USD</div>
+      <div style="font-size:12px;color:var(--muted);">ยอดที่ถอนได้</div>
+      <div style="font-size:1.8rem;font-weight:900;color:var(--cyan);margin-top:4px;" id="modalBalance">— OBZ</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px;" id="modalUsd">≈ — USD</div>
     </div>
     <div style="margin-bottom:12px;">
-      <label style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:5px;">Amount to withdraw</label>
-      <input id="withdrawAmt" value="4.8241" style="width:100%;padding:11px 14px;border:1px solid rgba(255,255,255,0.1);border-radius:10px;background:rgba(255,255,255,0.04);color:var(--text);outline:none;font-size:14px;" />
+      <label style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:5px;">ยอดถอน (รวมค่าธรรมเนียม)</label>
+      <input id="withdrawAmt" inputmode="decimal" style="width:100%;padding:11px 14px;border:1px solid rgba(255,255,255,0.1);border-radius:10px;background:rgba(255,255,255,0.04);color:var(--text);outline:none;font-size:14px;" />
     </div>
     <div style="margin-bottom:18px;">
       <label style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:5px;">Wallet Address</label>
-      <input placeholder="0x... or OBZ address" style="width:100%;padding:11px 14px;border:1px solid rgba(255,255,255,0.1);border-radius:10px;background:rgba(255,255,255,0.04);color:var(--text);outline:none;font-size:14px;" />
+      <input id="withdrawWallet" readonly placeholder="0x..." style="width:100%;padding:11px 14px;border:1px solid rgba(255,255,255,0.1);border-radius:10px;background:rgba(255,255,255,0.04);color:var(--text);outline:none;font-size:14px;" />
     </div>
-    <button onclick="confirmWithdraw()" style="width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--cyan),var(--purple));color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 0 24px rgba(103,232,249,0.2);">Confirm Withdrawal</button>
-    <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--muted);">Fee 0.01 OBZ · confirmed in 1-3 minutes</div>
+    <button class="wbtn primary" id="withdrawSubmitBtn" onclick="confirmWithdraw()" style="width:100%;padding:13px;font-size:15px;">ยืนยันถอน OBZ</button>
+    <div id="withdrawError" role="alert" style="margin-top:10px;font-size:12px;color:#ffb6bc;"></div>
+    <div id="withdrawFeeHint" style="text-align:center;margin-top:12px;font-size:12px;color:var(--muted);">รอข้อมูลค่าธรรมเนียมจากเซิร์ฟเวอร์</div>
   </div>
 </div>
 
 
+<dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle">
+  <form method="dialog">
+    <h2 id="walletSelectionTitle">Connect Wallet</h2>
+    <button value="walletconnect">WalletConnect (Trust Wallet / Mobile)</button>
+    <button value="browser">Browser Wallet</button>
+    <button value="">Cancel</button>
+  </form>
+</dialog>
 <script src="app-config.js"></script>
 <script>
-  // Tokenomics: 1 OBZ is displayed at a fixed value of 1 USDT.
-  const OBZ_PRICE_USD = 1;
-  const API_BASE_KEY = 'obzMiningApiBase';
+  let obzPriceUsd = null;
+  let withdrawalFeeObz = null;
+  let withdrawalUncertain = false;
+  const withdrawalEvents = [];
   const MINER_ID_KEY = 'obzMiningMinerId';
   const SESSION_TOKEN_KEY = 'obzMiningSessionToken';
   const miningState = {
     apiBase: '',
     minerId: localStorage.getItem(MINER_ID_KEY) || '',
     userId: localStorage.getItem(MINER_ID_KEY) || '', // Alias for Virtual Mining API
-    sessionToken: localStorage.getItem(SESSION_TOKEN_KEY) || '',
+    sessionToken: '',
     wallet: '',
+    walletProvider: null,
     running: false,
     tickTimer: null,
     refreshTimer: null,
@@ -495,7 +401,7 @@
   // (e.g. Trust Wallet on mobile) can connect via QR code / deep link.
   async function getWalletConnectProvider(){
     if(!WALLETCONNECT_PROJECT_ID){
-      throw new Error('WalletConnect Project ID is not configured (window.OBZ_CONFIG.walletConnectProjectId)');
+      throw new Error('WalletConnect ยังไม่ได้ตั้งค่า Project ID (window.OBZ_CONFIG.walletConnectProjectId)');
     }
     if(!wcProviderPromise){
       wcProviderPromise = (async () => {
@@ -503,9 +409,8 @@
         return EthereumProvider.init({
           projectId: WALLETCONNECT_PROJECT_ID,
           chains: [56],
-          optionalChains: [1],
           showQrModal: true,
-          methods: ['eth_sendTransaction', 'personal_sign', 'eth_sign', 'eth_signTypedData'],
+          methods: ['eth_sendTransaction', 'personal_sign'],
           metadata: {
             name: 'OBZ Exchange',
             description: 'OBZ Mining',
@@ -513,16 +418,36 @@
             icons: ['https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png'],
           },
         });
-      })();
+      })().catch((err) => { wcProviderPromise = null; throw err; });
     }
     return wcProviderPromise;
   }
 
   function byId(id){ return document.getElementById(id); }
-  function fmtUsd(v){ return '$' + Number(v || 0).toFixed(2); }
+  function fmtUsd(v){ return Number(v).toFixed(2); }
+  function fmtObzUsd(amount){ return obzPriceUsd === null ? '—' : fmtUsd(amount * obzPriceUsd); }
+  async function ensureBscMainnet(provider){
+    const chainId = '0x38';
+    if((await provider.request({ method: 'eth_chainId' })).toLowerCase() === chainId){ return; }
+    try {
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+    } catch (err) {
+      if(!err || err.code !== 4902){ throw err; }
+      const config = window.OBZ_CONFIG;
+      await provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [{
+          chainId,
+          chainName: config.chainName,
+          nativeCurrency: config.nativeCurrency,
+          rpcUrls: [config.rpcUrl],
+          blockExplorerUrls: [config.explorer],
+        }],
+      });
+    }
+  }
   function fmtDate(ts){
-    if(!ts){ return '-'; }
-    return new Date(ts * 1000).toLocaleString('th-TH', { hour12: false });
+    return new Date(ts).toLocaleString('th-TH', { hour12: false });
   }
   function statusText(text, type){
     const tag = byId('mineStatus');
@@ -535,8 +460,6 @@
       ? window.OBZ_CONFIG.apiBase.trim()
       : '';
     if(configured){ return configured.replace(/\/$/, ''); }
-    const saved = localStorage.getItem(API_BASE_KEY);
-    if(saved){ return saved; }
     if(location.hostname === 'localhost' || location.hostname === '127.0.0.1'){
       return location.origin;
     }
@@ -545,17 +468,32 @@
 
   async function apiFetch(path, options){
     const url = miningState.apiBase.replace(/\/$/, '') + path;
+    const requestToken = miningState.sessionToken;
     let res;
     try {
-      res = await fetch(url, options);
+      const requestOptions = { ...options, headers: new Headers(options && options.headers) };
+      if(miningState.sessionToken){ requestOptions.headers.set('Authorization', 'Bearer ' + miningState.sessionToken); }
+      res = await fetch(url, requestOptions);
     } catch (_) {
-      throw new Error('Cannot reach API: ' + miningState.apiBase + ' (check URL, CORS, and your internet connection)');
+      const error = new Error('เชื่อมต่อ API ไม่ได้: ' + miningState.apiBase + ' (ตรวจสอบ URL, CORS และการเชื่อมต่ออินเทอร์เน็ต)');
+      error.outcomeUnknown = true;
+      throw error;
     }
     let data = {};
     try { data = await res.json(); } catch (_) { data = {}; }
     if(!res.ok){
       const detail = data && data.error ? data.error : ('HTTP ' + res.status);
-      throw new Error(detail);
+      if(res.status === 401 && requestToken && miningState.sessionToken === requestToken){
+        miningState.sessionToken = ''; miningState.wallet = ''; miningState.walletProvider = null;
+        clearMiningView();
+      }
+      if(data && data.feePaid){
+        throw new Error(detail + ' · หักค่าธรรมเนียมแล้ว ' + data.feeTxHash + ' · คืนยอดจ่ายสุทธิ ' + data.refundedAmountObz + ' OBZ เข้า balance');
+      }
+      const error = new Error(detail);
+      error.response = data;
+      error.httpStatus = res.status;
+      throw error;
     }
     return data;
   }
@@ -570,7 +508,10 @@
 
   async function startMiningApi(){
     const wallet = byId('mineWallet').value.trim();
-    if(!wallet){ throw new Error('Please enter a wallet address'); }
+    if(!wallet){ throw new Error('กรุณากรอก Wallet Address'); }
+    if(!miningState.sessionToken || wallet.toLowerCase() !== miningState.wallet.toLowerCase()){
+      throw new Error('กรุณาเชื่อมต่อและยืนยันกระเป๋าอีกครั้ง');
+    }
     const userId = ensureMinerId(wallet);
     await apiFetch('/api/vmining/start', {
       method: 'POST',
@@ -601,7 +542,7 @@
   }
 
   async function requestWithdrawal(amountObz){
-    if(!miningState.userId || !miningState.wallet){ throw new Error('Please start mining first'); }
+    if(!miningState.userId || !miningState.wallet){ throw new Error('กรุณาเริ่มขุดก่อน'); }
     return await apiFetch('/api/vmining/withdraw', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -615,134 +556,139 @@
 
   function renderHistory(events){
     const histBody = byId('historyTable');
-    histBody.innerHTML = '';
+    histBody.replaceChildren();
     if(!events || !events.length){
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="7" style="color:var(--muted)">No mining history yet</td>';
+      const cell = document.createElement('td');
+      cell.colSpan = 6;
+      cell.className = 'history-empty';
+      cell.textContent = 'ยังไม่มีคำขอถอนในหน้านี้';
+      tr.appendChild(cell);
       histBody.appendChild(tr);
       return;
     }
-    events.forEach((e, idx) => {
-      const amt = Number(e.net_reward || 0);
-      const hashrate = Number(e.hashrate || 0);
+    const states = {
+      PAID: ['จ่ายแล้ว', 'paid'],
+      PENDING: ['รออนุมัติ', 'pending'],
+      PROCESSING: ['กำลังดำเนินการ', 'pending'],
+      REVIEW: ['รอตรวจสอบ ห้ามส่งซ้ำ', 'review'],
+      REJECTED: ['ถูกปฏิเสธ', 'failed'],
+      FAILED: ['ไม่สำเร็จ', 'failed'],
+    };
+    events.forEach((event) => {
       const tr = document.createElement('tr');
-      tr.innerHTML =
-        '<td style="color:var(--muted)">' + fmtDate(e.timestamp) + '</td>' +
-        '<td><span style="font-weight:700;color:var(--cyan)">OBZ</span></td>' +
-        '<td style="font-weight:700">' + amt.toFixed(6) + '</td>' +
-        '<td style="color:var(--cyan)">' + fmtUsd(amt * OBZ_PRICE_USD) + '</td>' +
-        '<td>' + hashrate.toFixed(1) + ' MH/s</td>' +
-        '<td style="font-family:monospace;font-size:11px;color:var(--muted)">#EVT' + String(events.length - idx).padStart(4, '0') + '</td>' +
-        '<td><span class="tag green">✓ confirmed</span></td>';
+      const values = [fmtDate(event.createdAt), event.requestedAmountObz, event.feeObz, event.payoutAmountObz];
+      values.forEach((value, index) => {
+        const cell = document.createElement('td');
+        cell.textContent = value === undefined || value === null ? '—' : String(value) + (index ? ' OBZ' : '');
+        tr.appendChild(cell);
+      });
+      const statusCell = document.createElement('td');
+      const badge = document.createElement('span');
+      const state = states[event.status] || ['ไม่ทราบสถานะ ห้ามส่งซ้ำ', 'review'];
+      badge.className = 'history-status ' + state[1];
+      badge.textContent = state[0];
+      statusCell.appendChild(badge);
+      tr.appendChild(statusCell);
+      const txCell = document.createElement('td');
+      if(/^0x[0-9a-fA-F]{64}$/.test(event.txHash || '')){
+        const link = document.createElement('a');
+        link.className = 'history-link';
+        link.href = 'https://bscscan.com/tx/' + event.txHash;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'BscScan ↗';
+        txCell.appendChild(link);
+      } else {
+        txCell.textContent = '—';
+      }
+      tr.appendChild(txCell);
       histBody.appendChild(tr);
     });
   }
 
-  function renderRewardsChart(events){
-    const dayMap = new Map();
-    for(let i = 6; i >= 0; i -= 1){
-      const d = new Date(Date.now() - i * 86400000);
-      const key = d.toISOString().slice(0, 10);
-      dayMap.set(key, 0);
-    }
-    (events || []).forEach((e) => {
-      const key = new Date((e.timestamp || 0) * 1000).toISOString().slice(0, 10);
-      if(dayMap.has(key)){
-        dayMap.set(key, dayMap.get(key) + Number(e.net_reward || 0));
-      }
-    });
-
-    const vals = Array.from(dayMap.values());
-    const labels = Array.from(dayMap.keys()).map((d) => {
-      const dt = new Date(d + 'T00:00:00');
-      return dt.toLocaleDateString('th-TH', { weekday: 'short' });
-    });
-
-    const bars = byId('rewardBars');
-    const dayLabels = byId('dayLabels');
-    bars.innerHTML = '';
-    dayLabels.innerHTML = '';
-
-    const mx = Math.max(...vals, 0.000001);
-    vals.forEach((v) => {
-      const b = document.createElement('div');
-      b.className = 'rb';
-      b.style.height = ((v / mx) * 95).toFixed(1) + 'px';
-      bars.appendChild(b);
-    });
-    labels.forEach((l) => {
-      const span = document.createElement('span');
-      span.textContent = l;
-      span.style.fontSize = '11px';
-      span.style.color = 'var(--muted)';
-      dayLabels.appendChild(span);
-    });
-    byId('weekTotal').textContent = 'Total ' + vals.reduce((a, b) => a + b, 0).toFixed(4) + ' OBZ';
-  }
-
   function renderStats(status, pool){
-    const total = Number(status.claimableObz || 0);
-    const totalMined = Number(status.totalMinedObz || 0);
-    const rate = Number(status.ratePerHour || 0);
-    const running = status.running || false;
+    const validNumber = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    if(!status || !pool || typeof status.running !== 'boolean' ||
+      ![status.claimableObz, status.totalMinedObz, status.ratePerHour, pool.obzPriceUsdt,
+        pool.withdrawalFeeObz, pool.remainingObz, pool.activeMiners].every(validNumber) || pool.withdrawalFeeObz <= 0){
+      throw new Error('API returned incomplete mining data');
+    }
+    const price = pool.obzPriceUsdt;
+    const fee = pool.withdrawalFeeObz;
+    obzPriceUsd = price;
+    withdrawalFeeObz = fee;
+    const total = status.claimableObz;
+    const totalMined = status.totalMinedObz;
+    const rate = status.ratePerHour;
+    const running = status.running;
 
     byId('totalReward').textContent = total.toFixed(4) + ' OBZ';
-    byId('totalUSD').textContent = fmtUsd(total * OBZ_PRICE_USD);
-    byId('todayReward').textContent = '+' + totalMined.toFixed(4) + ' OBZ';
+    byId('totalUSD').textContent = fmtObzUsd(total);
     byId('obzAmount').textContent = total.toFixed(4);
-    byId('obzUSD').textContent = fmtUsd(total * OBZ_PRICE_USD);
-    byId('obzToday').textContent = '+' + totalMined.toFixed(4);
-    byId('totalAllUSD').textContent = fmtUsd(total * OBZ_PRICE_USD);
+    byId('obzUSD').textContent = fmtObzUsd(total) + ' USDT';
+    byId('obzMined').textContent = totalMined.toFixed(4);
+    byId('totalAllUSD').textContent = fmtObzUsd(total) + ' USDT';
     byId('k-hash').textContent = rate.toFixed(2) + ' OBZ/hr';
-    byId('k-today').textContent = totalMined.toFixed(4);
-    byId('k-usd').textContent = fmtUsd(totalMined * OBZ_PRICE_USD);
+    byId('k-mined').textContent = totalMined.toFixed(4) + ' OBZ';
+    byId('k-remaining').textContent = pool.remainingObz.toFixed(2) + ' OBZ';
     byId('totalHash').textContent = rate.toFixed(2) + ' OBZ/hr';
-    byId('k-miners').textContent = String(pool.activeMiners || 0) + ' mining';
-    byId('minerOnline').textContent = String(pool.activeMiners || 0) + ' Online';
-    byId('avgHash').textContent = 'Remaining today: ' + (pool.remainingObz || 0).toFixed(2) + ' OBZ';
+    byId('k-miners').textContent = String(pool.activeMiners) + ' กำลังขุด';
     byId('modalBalance').textContent = total.toFixed(4) + ' OBZ';
-    byId('withdrawAmt').value = total.toFixed(4);
+    byId('modalUsd').textContent = '≈ ' + fmtObzUsd(total) + ' USDT อ้างอิง';
+    const withdrawalsEnabled = pool.withdrawalsEnabled === true;
+    byId('withdrawBtn').disabled = !withdrawalsEnabled || withdrawalUncertain;
+    byId('withdrawBtn').title = withdrawalUncertain ? 'ตรวจสอบคำขอเดิมก่อนส่งซ้ำ' : (withdrawalsEnabled ? '' : 'การถอนถูกพักไว้ชั่วคราว');
+    byId('withdrawAvailability').textContent = withdrawalUncertain
+      ? 'ไม่ทราบผลคำขอเดิม โปรดตรวจสอบกับผู้ดูแลก่อนส่งซ้ำ'
+      : (withdrawalsEnabled ? 'เปิดรับคำขอถอน' : 'การถอนถูกพักไว้ชั่วคราว');
+    byId('withdrawFeeHint').textContent = withdrawalsEnabled
+      ? 'ค่าธรรมเนียม ' + fee + ' OBZ ส่งไปยัง ' + pool.withdrawalFeeWallet + ' · รับสุทธิ = ยอดถอน - ค่าธรรมเนียม'
+      : 'การถอนถูกพักไว้ชั่วคราวระหว่างตั้งค่าระบบจ่ายรางวัล · ยอด OBZ ของคุณยังไม่ถูกหัก';
+    if(byId('withdrawModal').style.display !== 'flex'){ byId('withdrawAmt').value = total.toFixed(4); }
+    byId('obzStatus').textContent = running ? 'กำลังขุด' : 'หยุดขุด';
+    byId('obzStatus').className = 'tag ' + (running ? 'green' : 'orange');
+    miningState.running = running;
+    byId('startMiningBtn').textContent = running ? '⏹ Stop Mining' : '▶ Start Mining';
 
     if(running){
-      statusText('Mining', 'green');
+      statusText('กำลังขุด', 'green');
     } else {
-      statusText('Paused', 'orange');
+      statusText('หยุดขุด', 'orange');
     }
   }
 
   async function refreshStats(){
-    if(!miningState.userId){ return; }
+    if(!miningState.userId || !miningState.sessionToken){ return; }
+    const token = miningState.sessionToken;
     try {
       const [status, pool] = await Promise.all([
         getMiningStatus(),
         getPoolStatus(),
       ]);
-      renderStats(status, pool);
+      if(miningState.sessionToken === token){ renderStats(status, pool); }
     } catch (err) {
-      byId('mineHint').textContent = 'API connection failed: ' + err.message;
+      if(miningState.sessionToken === token || !miningState.sessionToken){
+        byId('withdrawBtn').disabled = true;
+        byId('mineHint').textContent = 'เชื่อมต่อ API ไม่สำเร็จ: ' + err.message;
+      }
     }
   }
 
   async function startMining(){
     try {
-      miningState.apiBase = byId('mineApiBase').value.trim().replace(/\/$/, '');
-      if(!miningState.apiBase){ throw new Error('Please enter the API Base URL'); }
-      localStorage.setItem(API_BASE_KEY, miningState.apiBase);
-
       await startMiningApi();
       await refreshStats();
 
       if(miningState.refreshTimer){ clearInterval(miningState.refreshTimer); }
 
       miningState.running = true;
-      // Poll every 8s (2 requests per tick = ~15 req/min) to stay well under
-      // the API rate limit even when several users share one IP.
       miningState.refreshTimer = setInterval(refreshStats, 8000);
       byId('startMiningBtn').textContent = '⏹ Stop Mining';
-      byId('mineHint').textContent = 'Mining with User ID: ' + miningState.userId + ' (Timer-based)';
-      statusText('Mining', 'green');
+      byId('mineHint').textContent = 'กำลังขุดด้วย User ID: ' + miningState.userId + ' (Timer-based)';
+      statusText('กำลังขุด', 'green');
     } catch (err) {
-      statusText('Failed to start', 'red');
+      statusText('เริ่มขุดไม่สำเร็จ', 'red');
       byId('mineHint').textContent = err.message;
     }
   }
@@ -750,98 +696,186 @@
   async function stopMining(){
     try {
       await stopMiningApi();
-    } catch (_) { /* ignore */ }
+    } catch (err) {
+      byId('mineHint').textContent = 'หยุดขุดไม่สำเร็จ: ' + err.message;
+      return;
+    }
     miningState.running = false;
-    if(miningState.refreshTimer){ clearInterval(miningState.refreshTimer); miningState.refreshTimer = null; }
     byId('startMiningBtn').textContent = '▶ Start Mining';
-    statusText('Paused', 'orange');
-    byId('mineHint').textContent = 'Mining paused (your coins are safe)';
+    statusText('หยุดขุด', 'orange');
+    byId('mineHint').textContent = 'หยุดการขุดชั่วคราวแล้ว (เหรียญยังคงอยู่)';
     await refreshStats();
-  }
-
-  /* Hashrate visualization based on live total hash. */
-  const hashData = Array.from({length:24},()=>220+Math.random()*90);
-  function drawHashChart(){
-    const c = byId('hashChart');
-    c.innerHTML = '';
-    const mx = Math.max(...hashData);
-    hashData.forEach((v)=>{
-      const b = document.createElement('div');
-      b.className = 'hbar';
-      b.style.height = ((v/mx)*130)+'px';
-      b.style.background = 'linear-gradient(180deg,var(--cyan),rgba(103,232,249,0.3))';
-      b.dataset.tip = v.toFixed(1) + ' MH/s';
-      c.appendChild(b);
-    });
-  }
-  function bumpHashChart(latestHash){
-    hashData.shift();
-    hashData.push(Math.max(1, latestHash + (Math.random() * 6 - 3)));
-    drawHashChart();
-  }
-
-  /* countdown timer */
-  let secs = 8078;
-  function countDown(){
-    secs = secs <= 1 ? 8078 : secs - 1;
-    const h = Math.floor(secs/3600);
-    const m = Math.floor((secs%3600)/60);
-    const s = secs%60;
-    byId('nextPayout').textContent =
-      String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
   }
 
   /* Withdraw modal */
   byId('withdrawBtn').addEventListener('click',()=>{
+    byId('withdrawError').textContent = '';
     byId('withdrawModal').style.display='flex';
   });
   async function confirmWithdraw(){
     const modal = byId('withdrawModal');
-    const submitBtn = modal.querySelector('button:last-child');
+    const submitBtn = byId('withdrawSubmitBtn');
     const old = submitBtn.textContent;
-    const amount = Number(byId('withdrawAmt').value || 0);
-    if(!miningState.userId){
-      byId('mineHint').textContent = 'Start mining first before withdrawing';
+    const amount = byId('withdrawAmt').value.trim();
+    const amountNumber = Number(amount || 0);
+    if(!miningState.userId || !miningState.sessionToken || !miningState.wallet){
+      byId('withdrawError').textContent = 'ต้อง Start Mining ก่อนถึงจะถอนได้';
       return;
     }
-    if(!amount || amount <= 0){
-      byId('mineHint').textContent = 'Withdrawal amount must be greater than 0';
+    if(withdrawalFeeObz === null || !Number.isFinite(amountNumber) || amountNumber <= withdrawalFeeObz){
+      byId('withdrawError').textContent = withdrawalFeeObz === null ? 'ยังไม่มีข้อมูลค่าธรรมเนียม' : 'ยอดถอนต้องมากกว่าค่าธรรมเนียม ' + withdrawalFeeObz + ' OBZ';
       return;
     }
-    submitBtn.textContent = 'Submitting...';
+    byId('withdrawError').textContent = '';
+    submitBtn.textContent = 'กำลังส่งคำขอ...';
+    submitBtn.disabled = true;
+    const requestToken = miningState.sessionToken;
+    const requestWallet = miningState.wallet;
     try {
       const result = await requestWithdrawal(amount);
+      if(miningState.sessionToken !== requestToken || miningState.wallet !== requestWallet){ return; }
+      withdrawalEvents.unshift({
+        createdAt: result.createdAt || Date.now(),
+        requestedAmountObz: result.requestedAmountObz ?? result.amountObz ?? amount,
+        feeObz: result.feeObz,
+        payoutAmountObz: result.payoutAmountObz ?? (result.status === 'PAID' ? result.amountObz : undefined),
+        status: result.status,
+        txHash: result.txHash,
+      });
+      renderHistory(withdrawalEvents);
       if(result.status === 'PENDING'){
-        submitBtn.textContent = '⏳ Pending approval';
-        byId('mineHint').textContent = 'Withdrawals over 50 USDT are queued for admin approval';
+        submitBtn.textContent = '⏳ รอแอดมินอนุมัติ';
+        byId('mineHint').textContent = 'รอแอดมินอนุมัติ · ค่าธรรมเนียม ' + result.feeObz + ' OBZ → ' + result.feeWalletAddress + ' · รับสุทธิ ' + result.payoutAmountObz + ' OBZ';
+      } else if(result.status === 'PAID'){
+        submitBtn.textContent = '✅ สำเร็จ!';
+        const feeTx = result.feeTxHash ? ' (' + result.feeTxHash + ')' : ' (คงไว้ใน wallet แพลตฟอร์ม)';
+        byId('mineHint').textContent = 'ถอนสำเร็จ · ค่าธรรมเนียม ' + result.feeObz + ' OBZ → ' + result.feeWalletAddress + feeTx + ' · รับสุทธิ ' + result.amountObz + ' OBZ · ' + (result.txHash || 'ดูรายละเอียดใน log');
       } else {
-        submitBtn.textContent = '✅ Done!';
-        byId('mineHint').textContent = 'Withdrawal successful: ' + (result.txHash || 'see log for details');
+        submitBtn.textContent = 'ตรวจสอบสถานะ';
+        byId('mineHint').textContent = 'สถานะคำขอ: ' + String(result.status || 'ไม่ทราบ') + ' · โปรดตรวจสอบก่อนส่งซ้ำ';
       }
       setTimeout(()=>{
         modal.style.display='none';
         submitBtn.textContent = old;
+        submitBtn.disabled = false;
         refreshStats();
       },1600);
     } catch (err) {
+      if(miningState.sessionToken !== requestToken || miningState.wallet !== requestWallet){ return; }
+      if(err.outcomeUnknown || err.httpStatus >= 500){
+        withdrawalEvents.unshift({ createdAt: Date.now(), requestedAmountObz: amount, status: err.response && err.response.status });
+        renderHistory(withdrawalEvents);
+        withdrawalUncertain = true;
+        byId('withdrawBtn').disabled = true;
+        byId('withdrawAvailability').textContent = 'ไม่ทราบผลคำขอเดิม โปรดตรวจสอบกับผู้ดูแลก่อนส่งซ้ำ';
+      }
       submitBtn.textContent = old;
-      byId('mineHint').textContent = 'Withdrawal request failed: ' + err.message;
+      submitBtn.disabled = withdrawalUncertain;
+      byId('withdrawError').textContent = (err.outcomeUnknown || err.httpStatus >= 500)
+        ? 'ไม่ทราบผลการถอนหรือรอตรวจสอบ ห้ามส่งซ้ำก่อนตรวจสอบกับผู้ดูแล: ' + err.message
+        : 'ส่งคำขอถอนไม่สำเร็จ: ' + err.message;
     }
+  }
+
+  function clearMiningView(){
+    if(miningState.refreshTimer){ clearInterval(miningState.refreshTimer); miningState.refreshTimer = null; }
+    miningState.running = false;
+    withdrawalFeeObz = null;
+    withdrawalUncertain = false;
+    obzPriceUsd = null;
+    withdrawalEvents.length = 0;
+    renderHistory(withdrawalEvents);
+    byId('mineWallet').value = '';
+    byId('withdrawWallet').value = '';
+    byId('withdrawAmt').value = '';
+    byId('withdrawModal').style.display = 'none';
+    byId('withdrawBtn').disabled = true;
+    byId('withdrawSubmitBtn').disabled = false;
+    byId('withdrawError').textContent = '';
+    byId('withdrawAvailability').textContent = 'เชื่อมต่อกระเป๋าเพื่อดูสถานะการถอน';
+    byId('startMiningBtn').textContent = '▶ Start Mining';
+    ['totalUSD', 'obzAmount', 'obzUSD', 'obzMined', 'totalAllUSD', 'k-miners'].forEach((id) => { byId(id).textContent = '—'; });
+    ['totalReward', 'k-mined', 'k-remaining', 'modalBalance'].forEach((id) => { byId(id).textContent = '— OBZ'; });
+    ['k-hash', 'totalHash'].forEach((id) => { byId(id).textContent = '— OBZ/hr'; });
+    byId('modalUsd').textContent = '≈ — USDT อ้างอิง';
+    byId('withdrawFeeHint').textContent = 'รอข้อมูลค่าธรรมเนียมจากเซิร์ฟเวอร์';
+    byId('obzStatus').textContent = 'รอเชื่อมต่อ';
+    byId('obzStatus').className = 'tag cyan';
+    statusText('กรุณาเชื่อมต่อกระเป๋า', 'cyan');
   }
 
   async function connectWallet(){
     try {
-      let provider = window.ethereum;
-      let source = 'Browser Wallet';
-      if(!provider){
-        byId('mineHint').textContent = 'No wallet extension found — opening WalletConnect for Trust Wallet on mobile...';
-        provider = await getWalletConnectProvider();
-        source = 'Trust Wallet (WalletConnect)';
+      const nextApiBase = miningState.apiBase;
+      if(!nextApiBase){ throw new Error('ยังไม่ได้ตั้งค่า Mining API'); }
+      const apiUrl = new URL(nextApiBase);
+      if(apiUrl.protocol !== 'https:' && !(apiUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(apiUrl.hostname))){
+        throw new Error('API ต้องใช้ HTTPS ยกเว้น localhost');
       }
-      const accounts = await provider.request({ method: 'eth_requestAccounts' });
-      if(!accounts || !accounts[0]){ throw new Error('Wallet connection failed'); }
+      const dialog = byId('walletSelection');
+      dialog.returnValue = '';
+      const selection = await new Promise((resolve) => {
+        dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+        dialog.showModal();
+      });
+      if(!selection){ return false; }
+      miningState.apiBase = nextApiBase;
+      miningState.sessionToken = '';
+      miningState.wallet = '';
+      miningState.walletProvider = null;
+      clearMiningView();
+      let provider;
+      let source;
+      let accounts;
+      if(selection === 'walletconnect'){
+        byId('mineHint').textContent = 'กำลังเปิด WalletConnect เพื่อเชื่อมกระเป๋า...';
+        provider = await getWalletConnectProvider();
+        await provider.connect();
+        source = 'WalletConnect';
+        accounts = await provider.request({ method: 'eth_accounts' });
+      } else {
+        provider = window.ethereum;
+        source = 'Browser Wallet';
+        if(!provider){ throw new Error('ไม่พบ Browser Wallet กรุณาเลือก WalletConnect'); }
+        accounts = await provider.request({ method: 'eth_requestAccounts' });
+      }
+      if(!accounts || !accounts[0]){ throw new Error('เชื่อมกระเป๋าไม่สำเร็จ'); }
+      await ensureBscMainnet(provider);
+      const challenge = await apiFetch('/api/vmining/auth/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ walletAddress: accounts[0] }),
+      });
+      const messageHex = '0x' + Array.from(new TextEncoder().encode(challenge.message), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const signature = await provider.request({ method: 'personal_sign', params: [messageHex, accounts[0]] });
+      const auth = await apiFetch('/api/vmining/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: challenge.challengeId, signature }),
+      });
+      if(!auth.token || auth.walletAddress.toLowerCase() !== accounts[0].toLowerCase()){
+        throw new Error('การยืนยันกระเป๋าไม่ถูกต้อง');
+      }
+      miningState.sessionToken = auth.token;
+      miningState.wallet = auth.walletAddress;
+      miningState.walletProvider = provider;
       byId('mineWallet').value = accounts[0];
-      byId('mineHint').textContent = `Wallet connected via ${source}: ` + accounts[0];
+      byId('withdrawWallet').value = accounts[0];
+      if(provider.on){
+        const invalidate = () => {
+          if(miningState.walletProvider !== provider){ return; }
+          miningState.sessionToken = ''; miningState.wallet = ''; miningState.walletProvider = null;
+          clearMiningView();
+        };
+        provider.on('accountsChanged', invalidate);
+        provider.on('chainChanged', invalidate);
+        provider.on('disconnect', invalidate);
+      }
+      byId('mineHint').textContent = `เชื่อมกระเป๋าสำเร็จผ่าน ${source}: ` + accounts[0];
+      if(miningState.userId){
+        await refreshStats();
+        miningState.refreshTimer = setInterval(refreshStats, 8000);
+      }
       return true;
     } catch (err) {
       byId('mineHint').textContent = err.message;
@@ -850,6 +884,26 @@
   }
 
   byId('connectWalletBtn').addEventListener('click', connectWallet);
+  byId('addObzBtn').addEventListener('click', async () => {
+    if(!window.ethereum){ alert('MetaMask not found. Please install MetaMask.'); return; }
+    try {
+      await ensureBscMainnet(window.ethereum);
+      await window.ethereum.request({
+        method: 'wallet_watchAsset',
+        params: {
+          type: 'ERC20',
+          options: {
+            address: '0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7',
+            symbol: 'OBZ',
+            decimals: 18,
+            image: 'https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png',
+          },
+        },
+      });
+    } catch (err) {
+      byId('mineHint').textContent = err.message;
+    }
+  });
 
   byId('startMiningBtn').addEventListener('click', async () => {
     if(miningState.running){
@@ -857,34 +911,20 @@
       return;
     }
     // Auto-trigger the wallet connect flow instead of erroring when no address is set yet.
-    if(!byId('mineWallet').value.trim()){
+    if(!miningState.sessionToken){
       const connected = await connectWallet();
       if(!connected){ return; }
     }
     await startMining();
   });
 
-  setInterval(() => {
-    const hashText = byId('k-hash').textContent;
-    const parsed = parseFloat(hashText);
-    if(!Number.isNaN(parsed)){ bumpHashChart(parsed); }
-  }, 5000);
-  setInterval(countDown, 1000);
-
-  byId('mineApiBase').value = resolveDefaultApiBase();
-  byId('mineApiBase').addEventListener('change', () => {
-    localStorage.setItem(API_BASE_KEY, byId('mineApiBase').value.trim());
-  });
-  miningState.apiBase = byId('mineApiBase').value.trim();
-  drawHashChart();
+  miningState.apiBase = resolveDefaultApiBase();
+  renderHistory(withdrawalEvents);
 
   if(miningState.userId){
-    refreshStats();
-    statusText('Resumed from last session', 'cyan');
-    byId('mineHint').textContent = 'Found existing User ID: ' + miningState.userId;
+    statusText('กรุณาเชื่อมต่อกระเป๋า', 'cyan');
+    byId('mineHint').textContent = 'พบ User ID เดิม กรุณาเชื่อมต่อและเซ็นข้อความเพื่อยืนยัน';
   }
 </script>
 </body>
 </html>
-
-
