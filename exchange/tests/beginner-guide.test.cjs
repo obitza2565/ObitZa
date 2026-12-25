@@ -51,7 +51,7 @@ test('both pages expose the same four steps, address, script and public Nginx ro
     assert.ok(guide.includes(contract));
     assert.match(guide, /1%/);
     assert.match(guide, /10 USDT/);
-    assert.match(html, /src="beginner-guide\.js"/);
+    assert.match(html, /src="beginner-guide\.js\?v=1"/);
   }
   const nginx = fs.readFileSync(path.join(__dirname, '..', '..', 'deploy', 'nginx-obz-public-locations.conf'), 'utf8');
   assert.match(nginx, /beginner-guide/);
