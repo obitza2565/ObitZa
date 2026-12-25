@@ -27,7 +27,7 @@ jobs:
           node-version: '20'
 
       - name: Run monitoring and frontend tests
-        run: node --test deploy/monitoring/*.test.cjs exchange/tests/homepage.test.cjs exchange/tests/support-chat.test.cjs exchange/tests/swap-balances.test.cjs exchange/tests/trade-demo.test.cjs
+        run: node --test deploy/monitoring/*.test.cjs exchange/tests/beginner-guide.test.cjs exchange/tests/homepage.test.cjs exchange/tests/support-chat.test.cjs exchange/tests/swap-balances.test.cjs exchange/tests/trade-demo.test.cjs
 
   deploy:
     needs: checks
