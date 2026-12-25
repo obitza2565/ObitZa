@@ -51,6 +51,7 @@
     <label class="field-label" for="amountOut">Estimated received</label><div class="amount-box"><input id="amountOut" type="text" readonly placeholder="0.0"/><span id="toTokenBtn"></span></div>
     <div class="order-details"><div class="detail-row"><span>Rate</span><b id="rateText">-</b></div><div class="detail-row"><span>Route</span><b id="routeText">-</b></div><div class="detail-row"><span>Platform fee · 1%</span><b id="feeText">-</b></div><div class="detail-row"><span>Minimum received · 0.5%</span><b id="minText">-</b></div></div>
     <div class="quota"><div class="quota-top"><span>Daily quota</span><span><b id="quotaUsed">0.00</b> / <b id="quotaLimit">10</b> USDT</span></div><div class="quota-bar"><div class="quota-fill" id="quotaFill"></div></div><div class="detail-row"><span>Resets UTC</span><b id="quotaReset">--:--</b></div><div class="quota-lock" id="quotaLock">Daily quota reached.</div></div>
+    <p id="twtNotice" hidden style="color:var(--gold);font-size:12px;line-height:1.5;margin:10px 0">TWT requires an active oracle price feed and liquidity; swaps are unavailable until configured. / TWT ต้องมี oracle ราคาและสภาพคล่องก่อนจึงจะสวอปได้</p>
     <button class="approve-btn" id="approveBtn" type="button" style="display:none">Approve <span id="approveToken"></span></button><button class="swap-btn" id="swapBtn" type="button" disabled>Waiting for router migration</button>
     <div class="status" id="statusText" role="status" aria-live="polite"></div><div class="gas-note">BNB is required for network fees. OBZ is counted at 1 USDT per OBZ for quota only.</div>
     <div class="hidden-control"><div id="fromMenu"></div><div id="toMenu"></div><button id="flipBtn" type="button"></button><button id="maxBtn" type="button"></button></div>
@@ -58,8 +59,8 @@
 </main>
 <dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle"><form method="dialog"><h2 id="walletSelectionTitle">Connect Wallet</h2><button value="browser">MetaMask / Browser Wallet</button><button value="walletconnect">Trust Wallet / WalletConnect</button><button value="">Cancel</button></form></dialog>
 <script src="app-config.js"></script>
-<script src="swap-assets.js"></script>
-<script type="module" src="spot-engine.js"></script>
+<script src="swap-assets.js?v=twt1"></script>
+<script type="module" src="spot-engine.js?v=twt1"></script>
 <script src="support-chat.js" defer></script>
 </body>
 </html>

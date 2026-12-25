@@ -72,6 +72,7 @@
 
   .notice{margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.25);color:var(--purple);font-size:12px;line-height:1.6;}
   .notice b{color:var(--text);}
+  .twt-notice{margin:12px 0;color:var(--gold);font-size:12px;line-height:1.5;}
 
   .dropdown{position:relative;}
   .menu{position:absolute;right:0;top:calc(100% + 6px);background:#0a1530;border:1px solid var(--line);border-radius:12px;min-width:150px;max-height:280px;display:none;flex-direction:column;overflow-y:auto;z-index:30;box-shadow:0 12px 40px rgba(0,0,0,0.6);}
@@ -159,6 +160,7 @@
       <div class="quota-lock" id="quotaLock">🔒 Daily quota locked — you have reached the 10 USDT limit today. Quota resets at midnight UTC</div>
     </div>
 
+    <p class="twt-notice" id="twtNotice" hidden>TWT requires an active oracle price feed and liquidity; swaps are unavailable until configured. / TWT ต้องมี oracle ราคาและสภาพคล่องก่อนจึงจะสวอปได้</p>
     <button class="approve-btn" id="approveBtn" style="display:none">🔓 Approve <span id="approveToken"></span></button>
     <button class="swap-btn" id="swapBtn" disabled>Swap</button>
 
@@ -193,8 +195,8 @@
   </form>
 </dialog>
 <script src="app-config.js"></script>
-<script src="swap-assets.js"></script>
-<script type="module" src="spot-engine.js"></script>
+<script src="swap-assets.js?v=twt1"></script>
+<script type="module" src="spot-engine.js?v=twt1"></script>
 <script src="beginner-guide.js?v=1" defer></script>
 <script src="support-chat.js" defer></script>
 </body>

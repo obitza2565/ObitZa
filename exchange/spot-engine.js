@@ -74,6 +74,8 @@ function applyPairFromUrl() {
 function refreshPairUI() {
   renderTokenBtn('fromTokenBtn', state.from);
   renderTokenBtn('toTokenBtn', state.to);
+  const twtNotice = $('twtNotice');
+  if (twtNotice) twtNotice.hidden = state.from !== 'TWT' && state.to !== 'TWT';
   buildMenu('fromMenu', 'fromTokenBtn', state.from, (s) => { state.from = s; if (state.to === s) state.to = state.from === 'BNB' ? 'USDT' : 'BNB'; refreshPairUI(); clearAndRefreshBalances(); onAmountChange(); });
   buildMenu('toMenu', 'toTokenBtn', state.to, (s) => { state.to = s; if (state.from === s) state.from = state.to === 'BNB' ? 'USDT' : 'BNB'; refreshPairUI(); clearAndRefreshBalances(); onAmountChange(); });
 }
@@ -161,6 +163,7 @@ async function connectWallet() {
     $('walletBtn').textContent = '✅ ' + short(state.address);
     $('walletBtn').classList.add('connected');
     setStatus('');
+    updateSwapButtonState();
     await refreshBalances();
     await refreshQuota();
   } catch (err) {
@@ -284,7 +287,7 @@ async function onAmountChange() {
     await maybeShowApprove();
   } catch (err) {
     if (!isCurrent()) return;
-    setStatus('Unable to get a price quote — the pool may have no liquidity yet (' + (err.shortMessage || err.message || err) + ')', 'err');
+    setStatus('Unable to get a price quote — oracle data or pool liquidity may be unavailable (' + (err.shortMessage || err.message || err) + ')', 'err');
   }
 }
 
@@ -430,9 +433,22 @@ async function applyBalanceFraction(percent) {
   }
 }
 
-function initSpotTrade() {
-  const pairs = window.OBZ_SWAP_ASSETS.filter((asset) => asset.symbol !== 'USDT').map((asset) => ({ base: asset.symbol, quote: 'USDT' }));
+function buildSpotPairs(assets) {
+  const pairs = assets.filter((asset) => asset.symbol !== 'USDT').map((asset) => ({ base: asset.symbol, quote: 'USDT' }));
   pairs.splice(1, 0, { base: 'OBZ', quote: 'BNB' });
+  if (assets.some((asset) => asset.symbol === 'TWT') && assets.some((asset) => asset.symbol === 'OBZ')) pairs.push({ base: 'TWT', quote: 'OBZ' });
+  return pairs;
+}
+
+function findSpotSelection(pairs, from, to) {
+  const buy = pairs.find((pair) => pair.quote === from && pair.base === to);
+  if (buy) return { pair: buy, side: 'buy' };
+  const sell = pairs.find((pair) => pair.base === from && pair.quote === to);
+  return sell ? { pair: sell, side: 'sell' } : null;
+}
+
+function initSpotTrade() {
+  const pairs = buildSpotPairs(window.OBZ_SWAP_ASSETS);
   const rows = new Map();
   let selected = { base: 'OBZ', quote: 'USDT' };
   let side = 'buy';
@@ -550,11 +566,8 @@ function initSpotTrade() {
   });
   const query = new URLSearchParams(location.search).get('pair');
   if (query && TOKENS[state.from] && TOKENS[state.to]) {
-    const buying = ['USDT', 'BNB'].includes(state.from) && state.to !== 'USDT';
-    const base = buying ? state.to : state.from;
-    const quote = buying ? state.from : state.to;
-    const match = pairs.find((pair) => pair.base === base && pair.quote === quote);
-    if (match) { selected = match; side = buying ? 'buy' : 'sell'; }
+    const match = findSpotSelection(pairs, state.from, state.to);
+    if (match) { selected = match.pair; side = match.side; }
   }
   choosePair(selected, side);
   refreshSpotWatchlist();

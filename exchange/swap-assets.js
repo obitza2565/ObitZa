@@ -2,6 +2,7 @@ window.OBZ_SWAP_ASSETS = [
   { symbol: 'OBZ', address: '0x5e1834c8D1B50F0B9e13712CD9ed1d90892a9Bf7', decimals: 18, icon: 'obz-token.png' },
   { symbol: 'BNB', address: 'native', decimals: 18, icon: 'bnb.svg' },
   { symbol: 'USDT', address: '0x55d398326f99059ff775485246999027b3197955', decimals: 18, icon: 'usdt.svg' },
+  { symbol: 'TWT', address: '0x4B0F1812e5Df2A09796481Ff14017e6005508003', decimals: 18 },
   { symbol: 'USDC', address: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18 },
   { symbol: 'BTCB', address: '0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c', decimals: 18, icon: 'btc.svg' },
   { symbol: 'ETH', address: '0x2170ed0880ac9a755fd29b2688956bd959f933f8', decimals: 18, icon: 'eth.svg' },

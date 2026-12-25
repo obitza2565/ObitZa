@@ -94,7 +94,7 @@ test('token balances use each token decimal count while BNB uses native units', 
   const provider = { getBalance: async () => 99n };
   const context = {
     state: { address: '0xwallet', provider },
-    TOKENS: { DOGE: { address: 'doge', decimals: 8 }, PIT: { address: 'pit', decimals: 9 } },
+    TOKENS: { DOGE: { address: 'doge', decimals: 8 }, PIT: { address: 'pit', decimals: 9 }, TWT: { address: 'twt', decimals: 18 } },
     ERC20_ABI: [], readProvider: () => ({}),
     E: async () => ({
       Contract: class { async balanceOf() { return 123n; } },
@@ -105,8 +105,9 @@ test('token balances use each token decimal count while BNB uses native units', 
   const balanceOf = vm.runInNewContext(section('async function balanceOf(sym', 'let balanceRequest = 0;') + '\nbalanceOf', context);
   assert.equal(await balanceOf('DOGE'), '8');
   assert.equal(await balanceOf('PIT'), '9');
+  assert.equal(await balanceOf('TWT'), '18');
   assert.equal(await balanceOf('BNB'), 'BNB');
-  assert.deepEqual(calls, [[123n, 8], [123n, 9], [99n, 'native']]);
+  assert.deepEqual(calls, [[123n, 8], [123n, 9], [123n, 18], [99n, 'native']]);
 });
 
 test('quotes parse input and format output and fees with the selected token decimals', async () => {
