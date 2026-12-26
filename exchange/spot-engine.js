@@ -97,21 +97,7 @@ async function getWalletConnectProvider() {
 }
 
 async function ensureChain(provider) {
-  const hex = '0x' + CFG.chainId.toString(16);
-  if ((await provider.request({ method: 'eth_chainId' })).toLowerCase() === hex) return;
-  try {
-    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
-  } catch (e) {
-    if (e && e.code === 4902) {
-      await provider.request({
-        method: 'wallet_addEthereumChain',
-        params: [{
-          chainId: hex, chainName: CFG.chainName, rpcUrls: [CFG.rpcUrl],
-          nativeCurrency: CFG.nativeCurrency, blockExplorerUrls: [CFG.explorer],
-        }],
-      });
-    } else { throw e; }
-  }
+  await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
 }
 
 async function connectWallet() {
@@ -124,25 +110,12 @@ async function connectWallet() {
     });
     if (!selection) return;
     setStatus('Connecting wallet...');
-    let raw;
-    let accounts;
-    if (selection === 'trust') {
-      raw = window.OBZWalletChoice.trustProvider();
-      if (!raw) throw new Error('Trust Wallet browser provider not available');
-      accounts = await raw.request({ method: 'eth_requestAccounts' });
-    } else if (selection === 'walletconnect') {
-      setStatus('Opening WalletConnect...');
-      state.wcProvider = await getWalletConnectProvider();
-      await state.wcProvider.connect();
-      raw = state.wcProvider;
-      accounts = await raw.request({ method: 'eth_accounts' });
-    } else {
-      raw = window.OBZWalletChoice.injectedProvider();
-      if (!raw) throw new Error('Browser Wallet not found; choose Trust Wallet instead');
-      accounts = await raw.request({ method: 'eth_requestAccounts' });
-    }
-    if (!Array.isArray(accounts) || !accounts[0]) throw new Error('No wallet account was authorized');
+    if (selection !== 'browser') return;
+    const raw = window.ethereum;
+    if (!raw) throw new Error('Browser Wallet not found');
+    const accounts = await raw.request({ method: 'eth_requestAccounts' });
     await ensureChain(raw);
+    if (!Array.isArray(accounts) || !accounts[0]) throw new Error('No wallet account was authorized');
     const E6 = await E();
     state.provider = new E6.BrowserProvider(raw);
     state.signer = await state.provider.getSigner(accounts[0]);

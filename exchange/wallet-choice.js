@@ -70,9 +70,10 @@
     const selection = dialog.returnValue;
     if (!selection) return;
     try {
-      const provider = injectedProvider();
+      const provider = window.ethereum;
       if (!provider) throw new Error('Wallet provider not found');
       const accounts = await provider.request({ method: 'eth_requestAccounts' });
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
       if (!accounts || !accounts[0]) throw new Error('No wallet account was authorized');
       const address = accounts[0];
       homeProvider = provider;

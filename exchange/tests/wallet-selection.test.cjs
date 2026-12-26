@@ -30,6 +30,7 @@ function wallet(address) {
       requests.push({ method, params });
       if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
       if (method === 'eth_chainId') return '0x38';
+      if (method === 'wallet_switchEthereumChain') return null;
       if (method === 'personal_sign') return 'signature';
       throw new Error('Unexpected request: ' + method);
     },
@@ -115,7 +116,8 @@ test('homepage connects the selected provider only after the modal closes', asyn
   assert.deepEqual(browser.calls, []);
   dialog.returnValue = 'browser';
   await dialog.close();
-  assert.deepEqual(browser.calls, ['eth_requestAccounts']);
+  assert.deepEqual(browser.calls, ['eth_requestAccounts', 'wallet_switchEthereumChain']);
+  assert.equal(browser.requests[1].params[0].chainId, '0x38');
   assert.equal(button.textContent, '0x1234...7890');
   browser.listeners.disconnect();
   assert.equal(button.textContent, 'Connect Wallet');
@@ -129,6 +131,7 @@ function miningHarness() {
   const state = { apiBase: 'https://api.example.com', sessionToken: '', wallet: '', walletProvider: null };
   let challengeAddress = '';
   let challengeCount = 0;
+  const verifiedChallenges = [];
   const delays = [];
   const byId = elements(choice);
   const context = {
@@ -139,8 +142,9 @@ function miningHarness() {
       if (route.endsWith('/challenge')) {
         challengeAddress = JSON.parse(options.body).walletAddress;
         challengeCount++;
-        return { message: 'ยืนยัน', challengeId: 'challenge' + challengeCount };
+        return { message: 'ยืนยัน', challengeId: 'challenge' + challengeCount, expiresAt: Date.now() + 300000 };
       }
+      verifiedChallenges.push(JSON.parse(options.body).challengeId);
       return { token: 'token', walletAddress: challengeAddress };
     },
   };
@@ -148,7 +152,7 @@ function miningHarness() {
     + section(html, '  let pendingMiningAuth = null;', "  byId('connectWalletBtn')")
     + '\n({ connectWallet, signMiningAuth, getPending: () => pendingMiningAuth })';
   const auth = vm.runInNewContext(code, context);
-  return { connect: auth.connectWallet, retry: () => auth.signMiningAuth(auth.getPending(), false), browser, mobile, choice, state, delays, byId, challengeCount: () => challengeCount };
+  return { connect: auth.connectWallet, retry: () => auth.signMiningAuth(auth.getPending()), browser, mobile, choice, state, delays, byId, verifiedChallenges, challengeCount: () => challengeCount };
 }
 
 function swapHarness() {
@@ -172,37 +176,38 @@ function swapHarness() {
   return { connect: vm.runInNewContext(code, context), browser, mobile, choice, state };
 }
 
-test('Mining uses the selected WalletConnect provider to sign even when an injected wallet exists', async () => {
+test('Mining requests injected accounts and switches directly to BSC', async () => {
   const env = miningHarness();
-  env.choice.value = 'walletconnect';
+  env.choice.value = 'browser';
   assert.equal(await env.connect(), true);
-  assert.equal(env.state.wallet, '0xmobile');
-  assert.deepEqual(env.browser.calls, []);
-  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId', 'eth_chainId', 'eth_accounts', 'personal_sign']);
+  assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'wallet_switchEthereumChain', 'eth_chainId', 'eth_accounts']);
+  assert.equal(env.browser.requests[1].params[0].chainId, '0x38');
+  assert.deepEqual(env.mobile.calls, []);
+  assert.equal(env.state.sessionToken, '');
 });
 
 test('Mining browser selection signs with the browser and ignores old wallet events', async () => {
   const env = miningHarness();
-  env.choice.value = 'walletconnect';
-  await env.connect();
   env.choice.value = 'browser';
+  await env.connect();
+  const oldListener = env.browser.listeners.accountsChanged;
   assert.equal(await env.connect(), true);
-  assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'eth_chainId', 'eth_chainId', 'eth_accounts', 'personal_sign']);
-  env.mobile.listeners.accountsChanged();
+  assert.equal(await env.retry(), true);
+  oldListener();
   assert.equal(env.state.wallet, '0xbrowser');
   assert.equal(env.state.sessionToken, 'token');
   env.browser.listeners.disconnect();
   assert.equal(env.state.sessionToken, '');
 });
 
-test('Swap uses the selected WalletConnect provider and invalidates a disconnected wallet', async () => {
+test('Swap requests injected accounts, switches to BSC, and invalidates a disconnected wallet', async () => {
   const env = swapHarness();
-  env.choice.value = 'walletconnect';
+  env.choice.value = 'browser';
   await env.connect();
-  assert.equal(env.state.address, '0xmobile');
-  assert.deepEqual(env.browser.calls, []);
-  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId']);
-  env.mobile.listeners.disconnect();
+  assert.equal(env.state.address, '0xbrowser');
+  assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'wallet_switchEthereumChain']);
+  assert.equal(env.browser.requests[1].params[0].chainId, '0x38');
+  env.browser.listeners.disconnect();
   assert.equal(env.state.address, null);
 });
 
@@ -220,21 +225,20 @@ test('Browser wallet and cancel do not open WalletConnect', async () => {
   }
 });
 
-test('Trust browser selection uses only the Trust provider for Swap and Mining', async () => {
+test('browser selection uses window.ethereum instead of another provider', async () => {
   for (const createHarness of [miningHarness, swapHarness]) {
     const env = createHarness();
-    env.choice.value = 'trust';
+    env.choice.value = 'browser';
     await env.connect();
-    assert.deepEqual(env.browser.calls, []);
-    assert.equal(env.mobile.calls[0], 'eth_requestAccounts');
-    assert.equal(env.state.wallet || env.state.address, '0xmobile');
+    assert.equal(env.browser.calls[0], 'eth_requestAccounts');
+    assert.deepEqual(env.mobile.calls, []);
   }
 });
 
 test('all wallet dialogs include copy guidance and load the updated helper', () => {
   for (const name of ['index', 'swap', 'trade', 'mining']) {
     const html = page(name);
-    assert.match(html, /wallet-choice\.js\?v=3/);
+    assert.match(html, /wallet-choice\.js\?v=4/);
     assert.match(html, /value="browser">Trust Wallet \/ Browser Wallet \(เชื่อมต่อทันที\)<\/button>\s*<button value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)/);
     assert.match(html, /หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet/);
     assert.match(html, /id="trustCopy" type="button"/);
@@ -263,13 +267,13 @@ test('copy control copies the full URL or exposes it when clipboard access fails
   assert.equal(input.selected, true);
 });
 
-test('Mining delays before signing UTF-8 hex followed by the wallet address', async () => {
+test('Mining signs UTF-8 hex followed by the wallet address only after a click', async () => {
   const env = miningHarness();
-  env.choice.value = 'trust';
+  env.choice.value = 'browser';
   assert.equal(await env.connect(), true);
-  assert.deepEqual(env.delays, [700]);
-  const sign = env.mobile.requests.find((request) => request.method === 'personal_sign');
-  assert.deepEqual(Array.from(sign.params), ['0x' + Buffer.from('ยืนยัน', 'utf8').toString('hex'), '0xmobile']);
+  assert.equal(await env.retry(), true);
+  const sign = env.browser.requests.find((request) => request.method === 'personal_sign');
+  assert.deepEqual(Array.from(sign.params), ['0x' + Buffer.from('ยืนยัน', 'utf8').toString('hex'), '0xbrowser']);
 });
 
 test('Mining retries a rejected signature using a fresh challenge without reconnecting', async () => {
@@ -281,12 +285,13 @@ test('Mining retries a rejected signature using a fresh challenge without reconn
     if(args.method === 'personal_sign' && !rejected){ rejected = true; throw new Error('rejected'); }
     return request(args);
   };
-  assert.equal(await env.connect(), false);
+  assert.equal(await env.connect(), true);
+  assert.equal(await env.retry(), false);
   assert.equal(env.byId('signVerifyBtn').hidden, false);
   assert.equal(await env.retry(), true);
-  assert.equal(env.challengeCount(), 2);
+  assert.equal(env.challengeCount(), 3);
+  assert.deepEqual(env.verifiedChallenges, ['challenge2']);
   assert.equal(env.browser.calls.filter((method) => method === 'eth_requestAccounts').length, 1);
-  assert.deepEqual(env.delays, [700]);
   assert.equal(env.byId('signVerifyBtn').hidden, true);
 });
 
@@ -304,7 +309,8 @@ test('Mining ignores a signature that resolves after wallet disconnection', asyn
     }
     return request(args);
   };
-  const connecting = env.connect();
+  await env.connect();
+  const connecting = env.retry();
   await started;
   env.browser.listeners.disconnect();
   resolveSignature('signature');
@@ -328,12 +334,26 @@ test('Mining retry supersedes an unresolved signature without allowing it to aut
     }
     return request(args);
   };
-  const connecting = env.connect();
+  await env.connect();
+  const connecting = env.retry();
   await started;
+  await new Promise(setImmediate);
   assert.equal(await env.retry(), true);
-  assert.equal(env.challengeCount(), 2);
+  assert.equal(env.challengeCount(), 3);
   resolveFirst('old-signature');
   assert.equal(await connecting, false);
   assert.equal(env.state.sessionToken, 'token');
   assert.equal(env.byId('signVerifyBtn').hidden, true);
+});
+
+test('Mining connection does not request a signature automatically', async () => {
+  const env = miningHarness();
+  env.choice.value = 'browser';
+  assert.equal(await env.connect(), true);
+  assert.equal(env.browser.calls.includes('personal_sign'), false);
+  assert.equal(env.byId('signVerifyBtn').hidden, false);
+  assert.equal(env.state.sessionToken, '');
+  const signing = env.retry();
+  assert.equal(env.browser.calls.at(-1), 'personal_sign');
+  assert.equal(await signing, true);
 });
