@@ -6,7 +6,7 @@ const { answerFor, contract } = require('../support-chat.js');
 
 test('support answers wallet and contract questions in both languages', () => {
   assert.match(answerFor('How do I connect MetaMask?', 'en'), /MetaMask.*BNB Smart Chain/);
-  assert.match(answerFor('เชื่อม Trust Wallet อย่างไร', 'th'), /Trust Wallet.*แอปมือถือ/);
+  assert.match(answerFor('เชื่อม Trust Wallet อย่างไร', 'th'), /Trust Wallet.*เปิดผ่านแอป Trust Wallet/);
   assert.ok(answerFor('เลขสัญญาเหรียญ OBZ', 'th').includes(contract));
 });
 
@@ -25,7 +25,7 @@ test('unsupported questions and secret-related questions receive safe responses'
 
 test('all public trading pages load the widget and the Nginx policy permits it', () => {
   for (const page of ['index.html', 'swap.html', 'trade.html']) {
-    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /src="support-chat\.js\?v=wallet1"/);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /src="support-chat\.js\?v=wallet2"/);
   }
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'deploy', 'nginx-obz-public-locations.conf'), 'utf8'), /support-chat/);
 });

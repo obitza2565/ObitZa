@@ -8,6 +8,14 @@
     return [window.ethereum, ...(window.ethereum.providers || [])].find((provider) => provider && provider.isTrust === true) || null;
   }
 
+  function injectedProvider() {
+    const root = window.ethereum;
+    if (!root) return null;
+    const trust = trustProvider();
+    if (trust && typeof trust.request === 'function') return trust;
+    return [root, ...(root.providers || [])].find((provider) => provider && typeof provider.request === 'function') || null;
+  }
+
   let fallbackTimer = null;
   function cancelFallback() {
     if (fallbackTimer !== null) clearTimeout(fallbackTimer);
@@ -35,15 +43,11 @@
 
   document.addEventListener('click', (event) => {
     const button = event.target.closest && event.target.closest('button[value="trust"]');
-    if (!button || trustProvider()) return;
+    if (!button) return;
     event.preventDefault();
     cancelFallback();
     const query = 'open_url?coin_id=20000714&url=' + encodeURIComponent(window.location.href);
     const fallbackUrl = 'https://link.trustwallet.com/' + query;
-    if (!isMobile()) {
-      window.location.assign(fallbackUrl);
-      return;
-    }
     fallbackTimer = setTimeout(() => {
       fallbackTimer = null;
       if (!document.hidden) window.location.assign(fallbackUrl);
@@ -51,7 +55,7 @@
     try { window.location.assign('trust://' + query); } catch (_) {}
   });
 
-  window.OBZWalletChoice = { trustProvider };
+  window.OBZWalletChoice = { trustProvider, injectedProvider };
 
   const homeButton = document.getElementById('homeWalletBtn');
   if (!homeButton) return;
@@ -66,7 +70,7 @@
     const selection = dialog.returnValue;
     if (!selection) return;
     try {
-      const provider = selection === 'trust' ? trustProvider() : window.ethereum;
+      const provider = injectedProvider();
       if (!provider) throw new Error('Wallet provider not found');
       const accounts = await provider.request({ method: 'eth_requestAccounts' });
       if (!accounts || !accounts[0]) throw new Error('No wallet account was authorized');

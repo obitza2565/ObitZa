@@ -137,7 +137,7 @@ async function connectWallet() {
       raw = state.wcProvider;
       accounts = await raw.request({ method: 'eth_accounts' });
     } else {
-      raw = window.ethereum;
+      raw = window.OBZWalletChoice.injectedProvider();
       if (!raw) throw new Error('Browser Wallet not found; choose Trust Wallet instead');
       accounts = await raw.request({ method: 'eth_requestAccounts' });
     }

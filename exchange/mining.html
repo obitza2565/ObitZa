@@ -247,6 +247,7 @@
       <button class="wbtn outline" id="connectWalletBtn" style="height:42px;">🔗 Connect Wallet</button>
       <button class="wbtn primary" id="startMiningBtn" style="height:42px;">▶ Start Mining</button>
     </div>
+    <button class="wbtn outline" id="signVerifyBtn" style="margin-top:10px;max-width:100%;white-space:normal;" hidden>กดเซ็นชื่อยืนยันอีกครั้ง (Sign to Verify)</button>
     <div style="margin-top:10px;font-size:12px;color:var(--muted);" id="mineHint">เชื่อม wallet แล้วเริ่มขุด รางวัลคำนวณตามอัตราที่เซิร์ฟเวอร์กำหนด · อัปเดตทุก 8 วินาที</div>
   </div>
 
@@ -368,8 +369,8 @@
 <dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle">
   <form method="dialog">
     <h2 id="walletSelectionTitle">Connect Wallet</h2>
-    <button value="trust">Trust Wallet (แอปมือถือ)</button>
-    <button value="browser">Browser Wallet / MetaMask</button>
+    <button value="browser">Trust Wallet / Browser Wallet (เชื่อมต่อทันที)</button>
+    <button value="trust">เปิดผ่านแอป Trust Wallet (สำหรับมือถือ)</button>
     <p style="font-size:12px;line-height:1.5">หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet</p>
     <button id="trustCopy" type="button">คัดลอกลิงก์</button>
     <input id="trustCopyUrl" type="text" readonly hidden style="width:100%;margin-top:8px">
@@ -377,7 +378,7 @@
   </form>
 </dialog>
 <script src="app-config.js"></script>
-<script src="wallet-choice.js?v=2"></script>
+<script src="wallet-choice.js?v=3"></script>
 <script>
   let obzPriceUsd = null;
   let withdrawalFeeObz = null;
@@ -448,6 +449,9 @@
           blockExplorerUrls: [config.explorer],
         }],
       });
+    }
+    if((await provider.request({ method: 'eth_chainId' })).toLowerCase() !== chainId){
+      throw new Error('กรุณาเปลี่ยนเครือข่ายเป็น BSC');
     }
   }
   function fmtDate(ts){
@@ -808,7 +812,76 @@
     statusText('กรุณาเชื่อมต่อกระเป๋า', 'cyan');
   }
 
+  let pendingMiningAuth = null;
+  let miningAuthGeneration = 0;
+
+  function invalidateMiningAuth(pending){
+    if(pendingMiningAuth !== pending){ return; }
+    miningAuthGeneration++;
+    pendingMiningAuth = null;
+    miningState.sessionToken = ''; miningState.wallet = ''; miningState.walletProvider = null;
+    byId('signVerifyBtn').hidden = true;
+    clearMiningView();
+  }
+
+  async function signMiningAuth(pending, delayBeforeSign){
+    const attempt = ++pending.attempt;
+    const isCurrent = () => pendingMiningAuth === pending && pending.attempt === attempt;
+    try {
+      if(!delayBeforeSign){
+        const chain = await pending.provider.request({ method: 'eth_chainId' });
+        if(!isCurrent()){ return false; }
+        const accounts = await pending.provider.request({ method: 'eth_accounts' });
+        if(!isCurrent()){ return false; }
+        if(chain.toLowerCase() !== '0x38' || !accounts || !accounts[0] || accounts[0].toLowerCase() !== pending.address.toLowerCase()){
+          invalidateMiningAuth(pending);
+          byId('mineHint').textContent = 'บัญชีหรือเครือข่ายเปลี่ยนไป กรุณาเชื่อมต่อใหม่';
+          return false;
+        }
+      }
+      const challenge = await apiFetch('/api/vmining/auth/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ walletAddress: pending.address }),
+      });
+      if(!isCurrent()){ return false; }
+      const messageHex = '0x' + Array.from(new TextEncoder().encode(challenge.message), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      await pending.ready;
+      if(!isCurrent()){ return false; }
+      const signature = await pending.provider.request({ method: 'personal_sign', params: [messageHex, pending.address] });
+      if(!isCurrent()){ return false; }
+      const auth = await apiFetch('/api/vmining/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ challengeId: challenge.challengeId, signature }),
+      });
+      if(!isCurrent()){ return false; }
+      if(!auth.token || !auth.walletAddress || auth.walletAddress.toLowerCase() !== pending.address.toLowerCase()){
+        throw new Error('การยืนยันกระเป๋าไม่ถูกต้อง');
+      }
+      miningState.sessionToken = auth.token;
+      miningState.wallet = auth.walletAddress;
+      miningState.walletProvider = pending.provider;
+      byId('signVerifyBtn').hidden = true;
+      byId('mineWallet').value = pending.address;
+      byId('withdrawWallet').value = pending.address;
+      byId('mineHint').textContent = `เชื่อมกระเป๋าสำเร็จผ่าน ${pending.source}: ` + pending.address;
+      if(miningState.userId){
+        await refreshStats();
+        if(!isCurrent()){ return false; }
+        miningState.refreshTimer = setInterval(refreshStats, 8000);
+      }
+      return true;
+    } catch (err) {
+      if(isCurrent()){
+        byId('mineHint').textContent = err.message + ' กรุณากดเซ็นชื่อยืนยันอีกครั้ง';
+      }
+      return false;
+    }
+  }
+
   async function connectWallet(){
+    let generation = 0;
     try {
       const nextApiBase = miningState.apiBase;
       const dialog = byId('walletSelection');
@@ -824,6 +897,9 @@
         throw new Error('API ต้องใช้ HTTPS ยกเว้น localhost');
       }
       miningState.apiBase = nextApiBase;
+      generation = ++miningAuthGeneration;
+      pendingMiningAuth = null;
+      byId('signVerifyBtn').hidden = true;
       miningState.sessionToken = '';
       miningState.wallet = '';
       miningState.walletProvider = null;
@@ -843,55 +919,49 @@
         source = 'WalletConnect';
         accounts = await provider.request({ method: 'eth_accounts' });
       } else {
-        provider = window.ethereum;
+        provider = window.OBZWalletChoice.injectedProvider();
         source = 'Browser Wallet';
         if(!provider){ throw new Error('ไม่พบ Browser Wallet กรุณาเลือก Trust Wallet'); }
         accounts = await provider.request({ method: 'eth_requestAccounts' });
       }
+      if(generation !== miningAuthGeneration){ return false; }
       if(!accounts || !accounts[0]){ throw new Error('เชื่อมกระเป๋าไม่สำเร็จ'); }
       await ensureBscMainnet(provider);
-      const challenge = await apiFetch('/api/vmining/auth/challenge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ walletAddress: accounts[0] }),
-      });
-      const messageHex = '0x' + Array.from(new TextEncoder().encode(challenge.message), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      const signature = await provider.request({ method: 'personal_sign', params: [messageHex, accounts[0]] });
-      const auth = await apiFetch('/api/vmining/auth/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ challengeId: challenge.challengeId, signature }),
-      });
-      if(!auth.token || auth.walletAddress.toLowerCase() !== accounts[0].toLowerCase()){
-        throw new Error('การยืนยันกระเป๋าไม่ถูกต้อง');
-      }
-      miningState.sessionToken = auth.token;
-      miningState.wallet = auth.walletAddress;
-      miningState.walletProvider = provider;
-      byId('mineWallet').value = accounts[0];
-      byId('withdrawWallet').value = accounts[0];
+      if(generation !== miningAuthGeneration){ return false; }
+      const pending = { provider, address: accounts[0], source, attempt: 0, ready: new Promise((resolve) => setTimeout(resolve, 700)) };
+      pendingMiningAuth = pending;
       if(provider.on){
-        const invalidate = () => {
-          if(miningState.walletProvider !== provider){ return; }
-          miningState.sessionToken = ''; miningState.wallet = ''; miningState.walletProvider = null;
-          clearMiningView();
-        };
+        const invalidate = () => invalidateMiningAuth(pending);
         provider.on('accountsChanged', invalidate);
         provider.on('chainChanged', invalidate);
         provider.on('disconnect', invalidate);
       }
-      byId('mineHint').textContent = `เชื่อมกระเป๋าสำเร็จผ่าน ${source}: ` + accounts[0];
-      if(miningState.userId){
-        await refreshStats();
-        miningState.refreshTimer = setInterval(refreshStats, 8000);
+      const currentChain = await provider.request({ method: 'eth_chainId' });
+      if(pendingMiningAuth !== pending){ return false; }
+      if(currentChain.toLowerCase() !== '0x38'){
+        invalidateMiningAuth(pending);
+        byId('mineHint').textContent = 'เครือข่ายเปลี่ยนไป กรุณาเชื่อมต่อใหม่';
+        return false;
       }
-      return true;
+      const currentAccounts = await provider.request({ method: 'eth_accounts' });
+      if(pendingMiningAuth !== pending){ return false; }
+      if(!currentAccounts || !currentAccounts[0] || currentAccounts[0].toLowerCase() !== pending.address.toLowerCase()){
+        invalidateMiningAuth(pending);
+        byId('mineHint').textContent = 'บัญชีเปลี่ยนไป กรุณาเชื่อมต่อใหม่';
+        return false;
+      }
+      byId('signVerifyBtn').hidden = false;
+      return await signMiningAuth(pending, true);
     } catch (err) {
+      if(generation && generation !== miningAuthGeneration){ return false; }
       byId('mineHint').textContent = err.message;
       return false;
     }
   }
 
+  byId('signVerifyBtn').addEventListener('click', () => {
+    if(pendingMiningAuth && !miningState.sessionToken){ signMiningAuth(pendingMiningAuth, false); }
+  });
   byId('connectWalletBtn').addEventListener('click', connectWallet);
   byId('addObzBtn').addEventListener('click', async () => {
     if(!window.ethereum){ alert('MetaMask not found. Please install MetaMask.'); return; }

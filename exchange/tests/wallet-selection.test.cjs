@@ -18,13 +18,16 @@ function section(source, start, end) {
 
 function wallet(address) {
   const calls = [];
+  const requests = [];
   const listeners = {};
   return {
     calls,
+    requests,
     listeners,
     async connect() { calls.push('connect'); },
-    async request({ method }) {
+    async request({ method, params }) {
       calls.push(method);
+      requests.push({ method, params });
       if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
       if (method === 'eth_chainId') return '0x38';
       if (method === 'personal_sign') return 'signature';
@@ -84,12 +87,14 @@ test('Trust choice tries the mobile scheme and falls back only while the page re
   context.window.ethereum = { providers: [browser, trust] };
   prevented = false;
   listeners.click(event);
-  assert.equal(prevented, false);
+  assert.equal(prevented, true);
   assert.equal(context.window.OBZWalletChoice.trustProvider(), trust);
+  trust.request = () => {};
+  assert.equal(context.window.OBZWalletChoice.injectedProvider(), trust);
   context.navigator.userAgent = 'Mozilla/5.0 (Windows NT)';
   assert.equal(context.window.OBZWalletChoice.trustProvider(), null);
   listeners.click(event);
-  assert.equal(redirects.at(-1), 'https://link.trustwallet.com/' + query);
+  assert.equal(redirects.at(-1), 'trust://' + query);
 });
 
 test('homepage connects the selected provider only after the modal closes', async () => {
@@ -123,21 +128,27 @@ function miningHarness() {
   const choice = { value: '' };
   const state = { apiBase: 'https://api.example.com', sessionToken: '', wallet: '', walletProvider: null };
   let challengeAddress = '';
+  let challengeCount = 0;
+  const delays = [];
+  const byId = elements(choice);
   const context = {
-    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile } }, miningState: state,
-    byId: elements(choice), getWalletConnectProvider: async () => mobile, clearMiningView() {},
+    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser } }, miningState: state,
+    setTimeout: (callback, delay) => { delays.push(delay); callback(); },
+    byId, getWalletConnectProvider: async () => mobile, clearMiningView() {},
     apiFetch: async (route, options) => {
       if (route.endsWith('/challenge')) {
         challengeAddress = JSON.parse(options.body).walletAddress;
-        return { message: 'authenticate', challengeId: 'challenge' };
+        challengeCount++;
+        return { message: 'ยืนยัน', challengeId: 'challenge' + challengeCount };
       }
       return { token: 'token', walletAddress: challengeAddress };
     },
   };
   const code = section(html, '  async function ensureBscMainnet(', '  function fmtDate(')
-    + section(html, '  async function connectWallet(){', "  byId('connectWalletBtn')")
-    + '\nconnectWallet';
-  return { connect: vm.runInNewContext(code, context), browser, mobile, choice, state };
+    + section(html, '  let pendingMiningAuth = null;', "  byId('connectWalletBtn')")
+    + '\n({ connectWallet, signMiningAuth, getPending: () => pendingMiningAuth })';
+  const auth = vm.runInNewContext(code, context);
+  return { connect: auth.connectWallet, retry: () => auth.signMiningAuth(auth.getPending(), false), browser, mobile, choice, state, delays, byId, challengeCount: () => challengeCount };
 }
 
 function swapHarness() {
@@ -148,7 +159,7 @@ function swapHarness() {
   const choice = { value: '' };
   const state = { provider: null, signer: null, address: null, wcProvider: null, rawProvider: null, quote: null };
   const context = {
-    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile } }, state, CFG: { chainId: 56 }, $: elements(choice),
+    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser } }, state, CFG: { chainId: 56 }, $: elements(choice),
     getWalletConnectProvider: async () => mobile,
     E: async () => ({ BrowserProvider: class {
       constructor(raw) { this.raw = raw; }
@@ -167,7 +178,7 @@ test('Mining uses the selected WalletConnect provider to sign even when an injec
   assert.equal(await env.connect(), true);
   assert.equal(env.state.wallet, '0xmobile');
   assert.deepEqual(env.browser.calls, []);
-  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId', 'personal_sign']);
+  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId', 'eth_chainId', 'eth_accounts', 'personal_sign']);
 });
 
 test('Mining browser selection signs with the browser and ignores old wallet events', async () => {
@@ -176,7 +187,7 @@ test('Mining browser selection signs with the browser and ignores old wallet eve
   await env.connect();
   env.choice.value = 'browser';
   assert.equal(await env.connect(), true);
-  assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'eth_chainId', 'personal_sign']);
+  assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'eth_chainId', 'eth_chainId', 'eth_accounts', 'personal_sign']);
   env.mobile.listeners.accountsChanged();
   assert.equal(env.state.wallet, '0xbrowser');
   assert.equal(env.state.sessionToken, 'token');
@@ -223,7 +234,8 @@ test('Trust browser selection uses only the Trust provider for Swap and Mining',
 test('all wallet dialogs include copy guidance and load the updated helper', () => {
   for (const name of ['index', 'swap', 'trade', 'mining']) {
     const html = page(name);
-    assert.match(html, /wallet-choice\.js\?v=2/);
+    assert.match(html, /wallet-choice\.js\?v=3/);
+    assert.match(html, /value="browser">Trust Wallet \/ Browser Wallet \(เชื่อมต่อทันที\)<\/button>\s*<button value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)/);
     assert.match(html, /หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet/);
     assert.match(html, /id="trustCopy" type="button"/);
     assert.match(html, /id="trustCopyUrl"/);
@@ -249,4 +261,79 @@ test('copy control copies the full URL or exposes it when clipboard access fails
   assert.equal(input.hidden, false);
   assert.equal(input.value, context.window.location.href);
   assert.equal(input.selected, true);
+});
+
+test('Mining delays before signing UTF-8 hex followed by the wallet address', async () => {
+  const env = miningHarness();
+  env.choice.value = 'trust';
+  assert.equal(await env.connect(), true);
+  assert.deepEqual(env.delays, [700]);
+  const sign = env.mobile.requests.find((request) => request.method === 'personal_sign');
+  assert.deepEqual(Array.from(sign.params), ['0x' + Buffer.from('ยืนยัน', 'utf8').toString('hex'), '0xmobile']);
+});
+
+test('Mining retries a rejected signature using a fresh challenge without reconnecting', async () => {
+  const env = miningHarness();
+  env.choice.value = 'browser';
+  const request = env.browser.request;
+  let rejected = false;
+  env.browser.request = async (args) => {
+    if(args.method === 'personal_sign' && !rejected){ rejected = true; throw new Error('rejected'); }
+    return request(args);
+  };
+  assert.equal(await env.connect(), false);
+  assert.equal(env.byId('signVerifyBtn').hidden, false);
+  assert.equal(await env.retry(), true);
+  assert.equal(env.challengeCount(), 2);
+  assert.equal(env.browser.calls.filter((method) => method === 'eth_requestAccounts').length, 1);
+  assert.deepEqual(env.delays, [700]);
+  assert.equal(env.byId('signVerifyBtn').hidden, true);
+});
+
+test('Mining ignores a signature that resolves after wallet disconnection', async () => {
+  const env = miningHarness();
+  env.choice.value = 'browser';
+  const request = env.browser.request;
+  let resolveSignature;
+  let signingStarted;
+  const started = new Promise((resolve) => { signingStarted = resolve; });
+  env.browser.request = async (args) => {
+    if(args.method === 'personal_sign'){
+      signingStarted();
+      return new Promise((resolve) => { resolveSignature = resolve; });
+    }
+    return request(args);
+  };
+  const connecting = env.connect();
+  await started;
+  env.browser.listeners.disconnect();
+  resolveSignature('signature');
+  assert.equal(await connecting, false);
+  assert.equal(env.state.sessionToken, '');
+  assert.equal(env.byId('signVerifyBtn').hidden, true);
+});
+
+test('Mining retry supersedes an unresolved signature without allowing it to authenticate', async () => {
+  const env = miningHarness();
+  env.choice.value = 'browser';
+  const request = env.browser.request;
+  let resolveFirst;
+  let signingStarted;
+  let signs = 0;
+  const started = new Promise((resolve) => { signingStarted = resolve; });
+  env.browser.request = async (args) => {
+    if(args.method === 'personal_sign' && ++signs === 1){
+      signingStarted();
+      return new Promise((resolve) => { resolveFirst = resolve; });
+    }
+    return request(args);
+  };
+  const connecting = env.connect();
+  await started;
+  assert.equal(await env.retry(), true);
+  assert.equal(env.challengeCount(), 2);
+  resolveFirst('old-signature');
+  assert.equal(await connecting, false);
+  assert.equal(env.state.sessionToken, 'token');
+  assert.equal(env.byId('signVerifyBtn').hidden, true);
 });
