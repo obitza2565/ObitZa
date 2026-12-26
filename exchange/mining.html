@@ -368,12 +368,13 @@
 <dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle">
   <form method="dialog">
     <h2 id="walletSelectionTitle">Connect Wallet</h2>
-    <button value="walletconnect">WalletConnect (Trust Wallet / Mobile)</button>
-    <button value="browser">Browser Wallet</button>
+    <button value="trust">Trust Wallet (แอปมือถือ)</button>
+    <button value="browser">Browser Wallet / MetaMask</button>
     <button value="">Cancel</button>
   </form>
 </dialog>
 <script src="app-config.js"></script>
+<script src="wallet-choice.js?v=1"></script>
 <script>
   let obzPriceUsd = null;
   let withdrawalFeeObz = null;
@@ -807,11 +808,6 @@
   async function connectWallet(){
     try {
       const nextApiBase = miningState.apiBase;
-      if(!nextApiBase){ throw new Error('ยังไม่ได้ตั้งค่า Mining API'); }
-      const apiUrl = new URL(nextApiBase);
-      if(apiUrl.protocol !== 'https:' && !(apiUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(apiUrl.hostname))){
-        throw new Error('API ต้องใช้ HTTPS ยกเว้น localhost');
-      }
       const dialog = byId('walletSelection');
       dialog.returnValue = '';
       const selection = await new Promise((resolve) => {
@@ -819,6 +815,11 @@
         dialog.showModal();
       });
       if(!selection){ return false; }
+      if(!nextApiBase){ throw new Error('ยังไม่ได้ตั้งค่า Mining API'); }
+      const apiUrl = new URL(nextApiBase);
+      if(apiUrl.protocol !== 'https:' && !(apiUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(apiUrl.hostname))){
+        throw new Error('API ต้องใช้ HTTPS ยกเว้น localhost');
+      }
       miningState.apiBase = nextApiBase;
       miningState.sessionToken = '';
       miningState.wallet = '';
@@ -827,7 +828,12 @@
       let provider;
       let source;
       let accounts;
-      if(selection === 'walletconnect'){
+      if(selection === 'trust'){
+        provider = window.OBZWalletChoice.trustProvider();
+        source = 'Trust Wallet';
+        if(!provider){ throw new Error('ไม่พบ Trust Wallet ในเบราว์เซอร์ของแอป'); }
+        accounts = await provider.request({ method: 'eth_requestAccounts' });
+      } else if(selection === 'walletconnect'){
         byId('mineHint').textContent = 'กำลังเปิด WalletConnect เพื่อเชื่อมกระเป๋า...';
         provider = await getWalletConnectProvider();
         await provider.connect();
@@ -836,7 +842,7 @@
       } else {
         provider = window.ethereum;
         source = 'Browser Wallet';
-        if(!provider){ throw new Error('ไม่พบ Browser Wallet กรุณาเลือก WalletConnect'); }
+        if(!provider){ throw new Error('ไม่พบ Browser Wallet กรุณาเลือก Trust Wallet'); }
         accounts = await provider.request({ method: 'eth_requestAccounts' });
       }
       if(!accounts || !accounts[0]){ throw new Error('เชื่อมกระเป๋าไม่สำเร็จ'); }

@@ -6,8 +6,8 @@
       th: 'เปิดหน้า Swap หรือ Trade กด Connect Wallet แล้วเลือก MetaMask / Browser Wallet จากนั้นอนุมัติการเชื่อมต่อและใช้ BNB Smart Chain (chain ID 56) โดยเตรียม BNB สำหรับค่าเครือข่าย',
     },
     trust: {
-      en: 'Open Swap or Trade and select Connect Wallet. Choose Trust Wallet / WalletConnect and approve the connection in Trust Wallet, or use its built-in browser if supported. Use BNB Smart Chain and keep BNB for network fees.',
-      th: 'เปิดหน้า Swap หรือ Trade กด Connect Wallet เลือก Trust Wallet / WalletConnect แล้วอนุมัติใน Trust Wallet หรือใช้เบราว์เซอร์ภายในแอปหากรองรับ ใช้ BNB Smart Chain และเตรียม BNB สำหรับค่าเครือข่าย',
+      en: 'Select Connect Wallet, choose Trust Wallet (mobile app), and approve the connection in its built-in browser. Use BNB Smart Chain and keep BNB for network fees.',
+      th: 'กด Connect Wallet เลือก Trust Wallet (แอปมือถือ) แล้วอนุมัติในเบราว์เซอร์ของแอป ใช้ BNB Smart Chain และเตรียม BNB สำหรับค่าเครือข่าย',
     },
     contract: {
       en: `The OBZ token contract on BNB Smart Chain is ${contract}. Verify the address on BscScan before adding it to your wallet.`,

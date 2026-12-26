@@ -176,7 +176,7 @@
     <div class="guide-head"><h2 id="guideTitle" data-guide-en="How to Trade & Connect Wallet" data-guide-th="คู่มือเทรดและเชื่อมต่อวอลเล็ต">How to Trade &amp; Connect Wallet</h2><select class="guide-language" data-guide-language aria-label="Guide language / ภาษาของคู่มือ"><option value="en">English</option><option value="th">ภาษาไทย</option></select></div>
     <ol class="guide-steps">
       <li><strong data-guide-en="Prepare a wallet" data-guide-th="เตรียมวอลเล็ต">Prepare a wallet</strong><span data-guide-en="Set MetaMask or Trust Wallet to BNB Smart Chain. Keep some BNB for network fees." data-guide-th="ตั้งค่า MetaMask หรือ Trust Wallet เป็น BNB Smart Chain และเตรียม BNB สำหรับค่าเครือข่าย">Set MetaMask or Trust Wallet to BNB Smart Chain. Keep some BNB for network fees.</span></li>
-      <li><strong data-guide-en="Connect your wallet" data-guide-th="เชื่อมต่อวอลเล็ต">Connect your wallet</strong><span data-guide-en="Select Connect Wallet above. For Trust Wallet, choose WalletConnect." data-guide-th="กด Connect Wallet ด้านบน หากใช้ Trust Wallet ให้เลือก WalletConnect">Select Connect Wallet above. For Trust Wallet, choose WalletConnect.</span></li>
+      <li><strong data-guide-en="Connect your wallet" data-guide-th="เชื่อมต่อวอลเล็ต">Connect your wallet</strong><span data-guide-en="Select Connect Wallet above, then choose Trust Wallet or a browser wallet." data-guide-th="กด Connect Wallet ด้านบน แล้วเลือก Trust Wallet หรือ Browser Wallet">Select Connect Wallet above, then choose Trust Wallet or a browser wallet.</span></li>
       <li><strong data-guide-en="Add OBZ to your wallet" data-guide-th="เพิ่ม OBZ ในวอลเล็ต">Add OBZ to your wallet</strong><span data-guide-en="Import a custom token using the OBZ contract address below to display your balance." data-guide-th="นำเข้าโทเคนด้วยเลขสัญญา OBZ ด้านล่างเพื่อแสดงยอดในวอลเล็ต">Import a custom token using the OBZ contract address below to display your balance.</span></li>
       <li><strong data-guide-en="Review and swap" data-guide-th="ตรวจสอบและสวอป">Review and swap</strong><span data-guide-en="Choose your assets and confirm in your wallet. Platform fee: 1%; limit: 10 USDT per wallet per UTC day." data-guide-th="เลือกเหรียญและยืนยันในวอลเล็ต ค่าธรรมเนียมแพลตฟอร์ม 1% โควตา 10 USDT ต่อวอลเล็ตต่อวัน UTC">Choose your assets and confirm in your wallet. Platform fee: 1%; limit: 10 USDT per wallet per UTC day.</span></li>
     </ol>
@@ -189,15 +189,16 @@
 <dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle">
   <form method="dialog">
     <h2 id="walletSelectionTitle">Connect Wallet</h2>
-    <button value="walletconnect">WalletConnect (Trust Wallet / Mobile)</button>
-    <button value="browser">Browser Wallet</button>
+    <button value="trust">Trust Wallet (แอปมือถือ)</button>
+    <button value="browser">Browser Wallet / MetaMask</button>
     <button value="">Cancel</button>
   </form>
 </dialog>
 <script src="app-config.js"></script>
 <script src="swap-assets.js?v=twt1"></script>
-<script type="module" src="spot-engine.js?v=twt1"></script>
+<script src="wallet-choice.js?v=1"></script>
+<script type="module" src="spot-engine.js?v=wallet1"></script>
 <script src="beginner-guide.js?v=1" defer></script>
-<script src="support-chat.js" defer></script>
+<script src="support-chat.js?v=wallet1" defer></script>
 </body>
 </html>

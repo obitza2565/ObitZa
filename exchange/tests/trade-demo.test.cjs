@@ -17,12 +17,12 @@ test('TWT notices describe live price and liquidity requirements on both pages',
 test('spot trade loads the shared live engine and removes simulated futures', () => {
   assert.match(html, /data-view="trade"/);
   assert.match(html, /src="swap-assets\.js\?v=twt2"/);
-  assert.match(html, /src="spot-engine\.js\?v=twt2"/);
+  assert.match(html, /src="spot-engine\.js\?v=wallet1"/);
   assert.match(html, /Buy \(ซื้อ\)/);
   assert.match(html, /Sell \(ขาย\)/);
   for (const value of [25, 50, 75, 100]) assert.match(html, new RegExp(`data-percent="${value}"`));
   assert.match(html, /id="fromBal"/);
-  assert.match(html, /value="walletconnect"/);
+  assert.match(html, /value="trust"/);
   assert.doesNotMatch(html, /Perpetual|Leverage|Liquidation|Long\/Short|Position/i);
 });
 

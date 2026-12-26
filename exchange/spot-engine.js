@@ -126,7 +126,11 @@ async function connectWallet() {
     setStatus('Connecting wallet...');
     let raw;
     let accounts;
-    if (selection === 'walletconnect') {
+    if (selection === 'trust') {
+      raw = window.OBZWalletChoice.trustProvider();
+      if (!raw) throw new Error('Trust Wallet browser provider not available');
+      accounts = await raw.request({ method: 'eth_requestAccounts' });
+    } else if (selection === 'walletconnect') {
       setStatus('Opening WalletConnect...');
       state.wcProvider = await getWalletConnectProvider();
       await state.wcProvider.connect();
@@ -134,7 +138,7 @@ async function connectWallet() {
       accounts = await raw.request({ method: 'eth_accounts' });
     } else {
       raw = window.ethereum;
-      if (!raw) throw new Error('Browser Wallet not found; choose WalletConnect instead');
+      if (!raw) throw new Error('Browser Wallet not found; choose Trust Wallet instead');
       accounts = await raw.request({ method: 'eth_requestAccounts' });
     }
     if (!Array.isArray(accounts) || !accounts[0]) throw new Error('No wallet account was authorized');

@@ -1,0 +1,52 @@
+(function () {
+  function trustProvider() {
+    const mobile = /Android|iPhone|iPad|iPod|Trust/i.test(navigator.userAgent || '') || !!(navigator.userAgentData && navigator.userAgentData.mobile);
+    if (!mobile || !window.ethereum) return null;
+    return [window.ethereum, ...(window.ethereum.providers || [])].find((provider) => provider && provider.isTrust === true) || null;
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest && event.target.closest('button[value="trust"]');
+    if (!button || trustProvider()) return;
+    event.preventDefault();
+    window.location.assign('https://link.trustwallet.com/open_url?coin_id=20000714&url=' + encodeURIComponent(window.location.href));
+  });
+
+  window.OBZWalletChoice = { trustProvider };
+
+  const homeButton = document.getElementById('homeWalletBtn');
+  if (!homeButton) return;
+  const dialog = document.getElementById('walletSelection');
+  const status = document.getElementById('homeWalletStatus');
+  let homeProvider = null;
+  homeButton.addEventListener('click', () => {
+    dialog.returnValue = '';
+    dialog.showModal();
+  });
+  dialog.addEventListener('close', async () => {
+    const selection = dialog.returnValue;
+    if (!selection) return;
+    try {
+      const provider = selection === 'trust' ? trustProvider() : window.ethereum;
+      if (!provider) throw new Error('Wallet provider not found');
+      const accounts = await provider.request({ method: 'eth_requestAccounts' });
+      if (!accounts || !accounts[0]) throw new Error('No wallet account was authorized');
+      const address = accounts[0];
+      homeProvider = provider;
+      homeButton.textContent = address.slice(0, 6) + '...' + address.slice(-4);
+      status.textContent = '';
+      if (provider.on) {
+        const clear = () => {
+          if (homeProvider !== provider) return;
+          homeProvider = null;
+          homeButton.textContent = 'Connect Wallet';
+        };
+        provider.on('accountsChanged', clear);
+        provider.on('chainChanged', clear);
+        provider.on('disconnect', clear);
+      }
+    } catch (error) {
+      status.textContent = error.message || 'Wallet connection failed';
+    }
+  });
+})();
