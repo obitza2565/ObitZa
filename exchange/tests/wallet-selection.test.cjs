@@ -152,7 +152,7 @@ function miningHarness() {
     + section(html, '  let pendingMiningAuth = null;', "  byId('connectWalletBtn')")
     + '\n({ connectWallet, signMiningAuth, getPending: () => pendingMiningAuth })';
   const auth = vm.runInNewContext(code, context);
-  return { connect: auth.connectWallet, retry: () => auth.signMiningAuth(auth.getPending()), browser, mobile, choice, state, delays, byId, verifiedChallenges, challengeCount: () => challengeCount };
+  return { connect: auth.connectWallet, retry: () => byId('signVerifyBtn').close(), browser, mobile, choice, state, delays, byId, verifiedChallenges, challengeCount: () => challengeCount };
 }
 
 function swapHarness() {
@@ -288,7 +288,10 @@ test('Mining retries a rejected signature using a fresh challenge without reconn
   assert.equal(await env.connect(), true);
   assert.equal(await env.retry(), false);
   assert.equal(env.byId('signVerifyBtn').hidden, false);
-  assert.equal(await env.retry(), true);
+  assert.equal(env.byId('signVerifyBtn').textContent, 'กดเซ็นชื่อยืนยันอีกครั้ง (Sign to Verify)');
+  const retry = env.retry();
+  assert.equal(env.browser.calls.at(-1), 'personal_sign');
+  assert.equal(await retry, true);
   assert.equal(env.challengeCount(), 3);
   assert.deepEqual(env.verifiedChallenges, ['challenge2']);
   assert.equal(env.browser.calls.filter((method) => method === 'eth_requestAccounts').length, 1);

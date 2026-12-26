@@ -863,10 +863,10 @@
     const isCurrent = () => pendingMiningAuth === pending && pending.attempt === attempt;
     const challenge = pending.challenge;
     pending.challenge = null;
+    byId('signVerifyBtn').textContent = 'กดเซ็นชื่อยืนยันอีกครั้ง (Sign to Verify)';
+    prepareMiningChallenge(pending);
     try {
-      const signatureRequest = pending.provider.request({ method: 'personal_sign', params: [challenge.messageHex, pending.address] });
-      prepareMiningChallenge(pending);
-      const signature = await signatureRequest;
+      const signature = await pending.provider.request({ method: 'personal_sign', params: [challenge.messageHex, pending.address] });
       if(!isCurrent()){ return false; }
       const auth = await apiFetch('/api/vmining/auth/verify', {
         method: 'POST',
@@ -963,7 +963,7 @@
   }
 
   byId('signVerifyBtn').addEventListener('click', () => {
-    if(pendingMiningAuth && !miningState.sessionToken){ signMiningAuth(pendingMiningAuth); }
+    if(pendingMiningAuth && !miningState.sessionToken){ return signMiningAuth(pendingMiningAuth); }
   });
   byId('connectWalletBtn').addEventListener('click', connectWallet);
   byId('addObzBtn').addEventListener('click', async () => {
