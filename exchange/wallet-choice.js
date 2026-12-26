@@ -1,15 +1,54 @@
 (function () {
+  function isMobile() {
+    return /Android|iPhone|iPad|iPod|Trust/i.test(navigator.userAgent || '') || !!(navigator.userAgentData && navigator.userAgentData.mobile);
+  }
+
   function trustProvider() {
-    const mobile = /Android|iPhone|iPad|iPod|Trust/i.test(navigator.userAgent || '') || !!(navigator.userAgentData && navigator.userAgentData.mobile);
-    if (!mobile || !window.ethereum) return null;
+    if (!isMobile() || !window.ethereum) return null;
     return [window.ethereum, ...(window.ethereum.providers || [])].find((provider) => provider && provider.isTrust === true) || null;
   }
+
+  let fallbackTimer = null;
+  function cancelFallback() {
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    fallbackTimer = null;
+  }
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelFallback(); });
+  window.addEventListener('pagehide', cancelFallback);
+  const walletDialog = document.getElementById('walletSelection');
+  if (walletDialog) walletDialog.addEventListener('close', cancelFallback);
+  const copyButton = document.getElementById('trustCopy');
+  if (copyButton) copyButton.addEventListener('click', async () => {
+    cancelFallback();
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyButton.textContent = 'คัดลอกแล้ว';
+    } catch (_) {
+      const input = document.getElementById('trustCopyUrl');
+      input.value = window.location.href;
+      input.hidden = false;
+      input.focus();
+      input.select();
+    }
+  });
 
   document.addEventListener('click', (event) => {
     const button = event.target.closest && event.target.closest('button[value="trust"]');
     if (!button || trustProvider()) return;
     event.preventDefault();
-    window.location.assign('https://link.trustwallet.com/open_url?coin_id=20000714&url=' + encodeURIComponent(window.location.href));
+    cancelFallback();
+    const query = 'open_url?coin_id=20000714&url=' + encodeURIComponent(window.location.href);
+    const fallbackUrl = 'https://link.trustwallet.com/' + query;
+    if (!isMobile()) {
+      window.location.assign(fallbackUrl);
+      return;
+    }
+    fallbackTimer = setTimeout(() => {
+      fallbackTimer = null;
+      if (!document.hidden) window.location.assign(fallbackUrl);
+    }, 1500);
+    try { window.location.assign('trust://' + query); } catch (_) {}
   });
 
   window.OBZWalletChoice = { trustProvider };

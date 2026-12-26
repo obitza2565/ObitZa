@@ -49,22 +49,37 @@ function elements(choice) {
   };
 }
 
-test('Trust choice opens the current URL in the app unless its mobile provider is present', () => {
+test('Trust choice tries the mobile scheme and falls back only while the page remains visible', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'wallet-choice.js'), 'utf8');
   const listeners = {};
   const redirects = [];
+  const timers = new Map();
+  let nextTimer = 0;
   const browser = { isBraveWallet: true };
   const context = {
     navigator: { userAgent: 'Mozilla/5.0 (Android) Brave' },
-    window: { ethereum: browser, location: { href: 'https://obzexchange.com/trade.html?pair=TWT-USDT&x=1', assign: (url) => redirects.push(url) } },
-    document: { addEventListener: (name, callback) => { listeners[name] = callback; }, getElementById: () => null },
+    window: { ethereum: browser, addEventListener: (name, callback) => { listeners[name] = callback; }, location: { href: 'https://obzexchange.com/trade.html?pair=TWT-USDT&x=1', assign: (url) => redirects.push(url) } },
+    document: { hidden: false, addEventListener: (name, callback) => { listeners[name] = callback; }, getElementById: () => null },
+    setTimeout: (callback, delay) => { assert.equal(delay, 1500); timers.set(++nextTimer, callback); return nextTimer; },
+    clearTimeout: (id) => timers.delete(id),
   };
   vm.runInNewContext(source, context);
   let prevented = false;
   const event = { target: { closest: () => ({}) }, preventDefault: () => { prevented = true; } };
   listeners.click(event);
   assert.equal(prevented, true);
-  assert.equal(redirects[0], 'https://link.trustwallet.com/open_url?coin_id=20000714&url=' + encodeURIComponent(context.window.location.href));
+  const query = 'open_url?coin_id=20000714&url=' + encodeURIComponent(context.window.location.href);
+  assert.equal(redirects[0], 'trust://' + query);
+  timers.get(nextTimer)();
+  assert.equal(redirects[1], 'https://link.trustwallet.com/' + query);
+  listeners.click(event);
+  context.document.hidden = true;
+  listeners.visibilitychange();
+  assert.equal(timers.has(nextTimer), false);
+  context.document.hidden = false;
+  listeners.click(event);
+  listeners.pagehide();
+  assert.equal(timers.has(nextTimer), false);
   const trust = { isTrust: true };
   context.window.ethereum = { providers: [browser, trust] };
   prevented = false;
@@ -73,6 +88,8 @@ test('Trust choice opens the current URL in the app unless its mobile provider i
   assert.equal(context.window.OBZWalletChoice.trustProvider(), trust);
   context.navigator.userAgent = 'Mozilla/5.0 (Windows NT)';
   assert.equal(context.window.OBZWalletChoice.trustProvider(), null);
+  listeners.click(event);
+  assert.equal(redirects.at(-1), 'https://link.trustwallet.com/' + query);
 });
 
 test('homepage connects the selected provider only after the modal closes', async () => {
@@ -84,7 +101,7 @@ test('homepage connects the selected provider only after the modal closes', asyn
   const nodes = { homeWalletBtn: button, walletSelection: dialog, homeWalletStatus: status };
   const context = {
     navigator: { userAgent: 'Mozilla/5.0 (Windows NT)' },
-    window: { ethereum: browser },
+    window: { ethereum: browser, addEventListener() {} },
     document: { addEventListener() {}, getElementById: (id) => nodes[id] },
   };
   vm.runInNewContext(source, context);
@@ -201,4 +218,35 @@ test('Trust browser selection uses only the Trust provider for Swap and Mining',
     assert.equal(env.mobile.calls[0], 'eth_requestAccounts');
     assert.equal(env.state.wallet || env.state.address, '0xmobile');
   }
+});
+
+test('all wallet dialogs include copy guidance and load the updated helper', () => {
+  for (const name of ['index', 'swap', 'trade', 'mining']) {
+    const html = page(name);
+    assert.match(html, /wallet-choice\.js\?v=2/);
+    assert.match(html, /หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet/);
+    assert.match(html, /id="trustCopy" type="button"/);
+    assert.match(html, /id="trustCopyUrl"/);
+  }
+});
+
+test('copy control copies the full URL or exposes it when clipboard access fails', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'wallet-choice.js'), 'utf8');
+  const copied = [];
+  const button = { addEventListener(name, callback) { this[name] = callback; } };
+  const input = { hidden: true, focus() {}, select() { this.selected = true; } };
+  const context = {
+    navigator: { userAgent: 'Android', clipboard: { writeText: async (value) => copied.push(value) } },
+    window: { addEventListener() {}, location: { href: 'https://obzexchange.com/swap.html?pair=TWT-USDT' } },
+    document: { addEventListener() {}, getElementById: (id) => ({ trustCopy: button, trustCopyUrl: input })[id] },
+  };
+  vm.runInNewContext(source, context);
+  await button.click();
+  assert.deepEqual(copied, [context.window.location.href]);
+  assert.equal(button.textContent, 'คัดลอกแล้ว');
+  context.navigator.clipboard.writeText = async () => { throw new Error('denied'); };
+  await button.click();
+  assert.equal(input.hidden, false);
+  assert.equal(input.value, context.window.location.href);
+  assert.equal(input.selected, true);
 });

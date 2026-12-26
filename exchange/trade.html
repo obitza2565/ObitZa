@@ -59,10 +59,10 @@
     <div class="hidden-control"><div id="fromMenu"></div><div id="toMenu"></div><button id="flipBtn" type="button"></button><button id="maxBtn" type="button"></button></div>
   </section>
 </main>
-<dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle"><form method="dialog"><h2 id="walletSelectionTitle">Connect Wallet</h2><button value="trust">Trust Wallet (แอปมือถือ)</button><button value="browser">Browser Wallet / MetaMask</button><button value="">Cancel</button></form></dialog>
+<dialog id="walletSelection" class="wallet-dialog" aria-labelledby="walletSelectionTitle"><form method="dialog"><h2 id="walletSelectionTitle">Connect Wallet</h2><button value="trust">Trust Wallet (แอปมือถือ)</button><button value="browser">Browser Wallet / MetaMask</button><p style="font-size:12px;line-height:1.5">หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet</p><button id="trustCopy" type="button">คัดลอกลิงก์</button><input id="trustCopyUrl" type="text" readonly hidden style="width:100%;margin-top:8px"><button value="">Cancel</button></form></dialog>
 <script src="app-config.js"></script>
 <script src="swap-assets.js?v=twt2"></script>
-<script src="wallet-choice.js?v=1"></script>
+<script src="wallet-choice.js?v=2"></script>
 <script type="module" src="spot-engine.js?v=wallet1"></script>
 <script src="support-chat.js?v=wallet1" defer></script>
 </body>
