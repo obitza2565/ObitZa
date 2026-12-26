@@ -1,23 +1,21 @@
-# TWT oracle setup on BSC Mainnet
+# TWT oracle on BSC Mainnet
 
-TWT is listed in the frontend, but TWT swaps remain unavailable until the deployed quota oracle has a usable TWT/USD price feed. Do not treat the frontend listing as on-chain approval.
+On 2026-12-26 the owner configured TWT in the deployed quota oracle:
 
-Read-only checks on 2026-12-26 found:
+- Chain ID: `56`.
+- TWT: `0x4B0F1812e5Df2A09796481Ff14017e6005508003`.
+- Quota oracle: `0x34C0ea401764CAc28E156350abD41BE1CBaB1058`.
+- Adapter: `0xa0A3cbfF56b96bE9F3bBDf56D2b7Acfe746092d3`.
+- Deployment transaction: `0xa78b58bfd928170a42c4c417e09d1e3864a99559a3b56cf8bde5b58be58f999a`.
+- `setFeed` transaction: `0x41c93334aa9b137245bc6af0c620ddc10179d9ead6bfa1002850c8e3e52f9aa5`.
+- TWT/BNB feed: `0x7E728dFA6bCa9023d9aBeE759fDF56BEAb8aC7aD`, maximum age 86400 seconds.
+- BNB/USD feed: `0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE`, maximum age 54 seconds.
+- Oracle adapter maximum age: 86400 seconds.
 
-- BSC chain ID: `56`.
-- TWT: `0x4B0F1812e5Df2A09796481Ff14017e6005508003`, 18 decimals.
-- OBZ quota oracle: `0x34C0ea401764CAc28E156350abD41BE1CBaB1058`.
-- Oracle owner: `0x63aB85cB6e5A35c3b15439E92ac9a72F2c243DEa`.
-- Oracle `feeds(TWT)` has a zero source and `quoteUsdt(TWT, 1e18)` reverts with `price unavailable`.
-- The [Chainlink BSC feed directory](https://reference-data-directory.vercel.app/feeds-bsc-mainnet.json) listed TWT/BNB at `0x7E728dFA6bCa9023d9aBeE759fDF56BEAb8aC7aD`, with a 24-hour heartbeat. No direct TWT/USD feed was identified in that directory.
+The adapter combines the two answers into an eight-decimal TWT/USD price and checks both input rounds and timestamps. Its round identifier is synthetic and is intended for the quota oracle, not as a general historical Chainlink round interface. Do not configure the BNB-denominated TWT/BNB feed directly as a USD feed.
 
-**Do not configure the TWT/BNB proxy directly as TWT/USD.** The current oracle treats each configured price as USD, so using a BNB-denominated answer would miscalculate the 10 USDT quota. An independently reviewed adapter that safely combines TWT/BNB and BNB/USD, or another independently verified compatible TWT/USD feed, is required first. The oracle's `maxAge` cannot exceed 86400 seconds; a 24-hour heartbeat leaves no margin and can result in stale prices or unavailable swaps. Review the price-source, heartbeat, deviation and quota risks before deploying or configuring any adapter. No adapter is supplied or approved by this change.
+The TWT/BNB feed has a 24-hour heartbeat. An accepted price may therefore be almost 24 hours old, potentially mispricing the per-wallet quota during market moves; delayed updates can also make trades unavailable. The adapter does not protect against incorrect source prices or rapid market changes. The BNB/USD freshness check can also temporarily make trades unavailable. Liquidity and execution prices can change.
 
-## Owner steps after feed review
+Local adapter tests passed, including a test against the locally available oracle source; a BSC fork test was not completed. The adapter has not received an independent security audit. These checks do not guarantee security. Before changing the configuration, review feed identity, heartbeat, deviation, quota exposure and operational monitoring; never disclose the owner key.
 
-1. Verify the proposed feed is on BSC Mainnet, returns TWT/USD (not TWT/BNB), and meets the oracle's `decimals()` and `latestRoundData()` interface. Review its source, ownership, round and timestamp validation, heartbeat, staleness limits, and security audit. Independently confirm the oracle and token addresses above.
-2. With the owner wallet on BSC Mainnet, open the oracle's verified contract interface on BscScan. Under **Contract > Write Contract**, connect the wallet and select `setFeed(address token, address feed, uint32 maxAge)`.
-3. Enter the TWT token address above, the independently verified TWT/USD feed or reviewed adapter address, and a reviewed `maxAge` in seconds greater than zero and at most `86400`. Confirm the transaction only after reviewing the values and gas cost. Never disclose a seed phrase or private key.
-4. After confirmation, use **Read Contract** to check `feeds(TWT)` and `quoteUsdt(TWT, 1000000000000000000)`. Verify the value against independent market data and then simulate both directions through the live router before enabling actual trading. Liquidity and oracle availability can change; a displayed pair does not guarantee execution.
-
-Until a compatible feed has been independently reviewed and configured, there is no safe `setFeed` transaction to run for TWT. This change does not submit transactions, deploy an adapter, change oracle settings, or access the owner wallet.
+Read `feeds(TWT)` and `quoteUsdt(TWT, 1000000000000000000)` on the oracle to check the current configuration and price. Router quotes and actual swaps can still fail if data becomes stale or liquidity is unavailable.

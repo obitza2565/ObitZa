@@ -6,6 +6,14 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'trade.html'), 'utf8');
 
+test('TWT notices describe live price and liquidity requirements on both pages', () => {
+  const swap = fs.readFileSync(path.join(__dirname, '..', 'swap.html'), 'utf8');
+  for (const page of [html, swap]) {
+    assert.match(page, /TWT swaps require a fresh oracle price and sufficient liquidity/);
+    assert.doesNotMatch(page, /swaps are unavailable until configured/);
+  }
+});
+
 test('spot trade loads the shared live engine and removes simulated futures', () => {
   assert.match(html, /data-view="trade"/);
   assert.match(html, /src="swap-assets\.js\?v=twt2"/);
