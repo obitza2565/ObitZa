@@ -105,7 +105,7 @@ async function connectWallet() {
       raw = await window.OBZWalletChoice.getWalletConnectProvider();
       await raw.connect();
       accounts = await raw.request({ method: 'eth_accounts' });
-      if ((await raw.request({ method: 'eth_chainId' })).toLowerCase() !== '0x38') throw new Error('WalletConnect must use BNB Smart Chain');
+      if (!window.OBZWalletChoice.isBscMainnet(await raw.request({ method: 'eth_chainId' }))) throw new Error('WalletConnect must use BNB Smart Chain');
     } else if (selection === 'browser') {
       raw = window.ethereum;
       if (!raw) throw new Error('Browser Wallet not found');

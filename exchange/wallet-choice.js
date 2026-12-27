@@ -3,6 +3,10 @@
     return /Android|iPhone|iPad|iPod|Trust/i.test(navigator.userAgent || '') || !!(navigator.userAgentData && navigator.userAgentData.mobile);
   }
 
+  function isBscMainnet(chainId) {
+    return ['56', '0x38'].includes(String(chainId ?? '').toLowerCase());
+  }
+
   function trustProvider() {
     if (!isMobile() || !window.ethereum) return null;
     return [window.ethereum, ...(window.ethereum.providers || [])].find((provider) => provider && provider.isTrust === true) || null;
@@ -71,7 +75,7 @@
     try { window.location.assign('trust://' + query); } catch (_) {}
   });
 
-  window.OBZWalletChoice = { trustProvider, injectedProvider, getWalletConnectProvider };
+  window.OBZWalletChoice = { trustProvider, injectedProvider, getWalletConnectProvider, isBscMainnet };
 
   const homeButton = document.getElementById('homeWalletBtn');
   if (!homeButton) return;
@@ -94,7 +98,7 @@
         provider = await window.OBZWalletChoice.getWalletConnectProvider();
         await provider.connect();
         accounts = await provider.request({ method: 'eth_accounts' });
-        if ((await provider.request({ method: 'eth_chainId' })).toLowerCase() !== '0x38') throw new Error('WalletConnect must use BNB Smart Chain');
+        if (!isBscMainnet(await provider.request({ method: 'eth_chainId' }))) throw new Error('WalletConnect must use BNB Smart Chain');
       } else if (selection === 'browser') {
         provider = window.ethereum;
         if (!provider) throw new Error('Wallet provider not found');

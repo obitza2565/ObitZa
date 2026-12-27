@@ -16,6 +16,16 @@ function section(source, start, end) {
   return source.slice(first, last);
 }
 
+function walletChoiceHelper() {
+  const context = {
+    navigator: { userAgent: '' },
+    window: { addEventListener() {} },
+    document: { addEventListener() {}, getElementById: () => null },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'wallet-choice.js'), 'utf8'), context);
+  return context.window.OBZWalletChoice.isBscMainnet;
+}
+
 function wallet(address) {
   const calls = [];
   const requests = [];
@@ -135,7 +145,7 @@ function miningHarness() {
   const delays = [];
   const byId = elements(choice);
   const context = {
-    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile } }, miningState: state,
+    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile, isBscMainnet: walletChoiceHelper() } }, miningState: state,
     setTimeout: (callback, delay) => { delays.push(delay); callback(); },
     byId, getWalletConnectProvider: async () => mobile, clearMiningView() {},
     apiFetch: async (route, options) => {
@@ -150,9 +160,9 @@ function miningHarness() {
   };
   const code = section(html, '  async function ensureBscMainnet(', '  function fmtDate(')
     + section(html, '  let pendingMiningAuth = null;', "  byId('connectWalletBtn')")
-    + '\n({ connectWallet, signMiningAuth, getPending: () => pendingMiningAuth })';
+    + '\n({ connectWallet, signMiningAuth, ensureBscMainnet, getPending: () => pendingMiningAuth })';
   const auth = vm.runInNewContext(code, context);
-  return { connect: auth.connectWallet, retry: () => byId('signVerifyBtn').close(), browser, mobile, choice, state, delays, byId, verifiedChallenges, challengeCount: () => challengeCount };
+  return { connect: auth.connectWallet, ensureBsc: auth.ensureBscMainnet, retry: () => byId('signVerifyBtn').close(), browser, mobile, choice, state, delays, byId, verifiedChallenges, challengeCount: () => challengeCount };
 }
 
 function swapHarness() {
@@ -163,7 +173,7 @@ function swapHarness() {
   const choice = { value: '' };
   const state = { provider: null, signer: null, address: null, wcProvider: null, rawProvider: null, quote: null };
   const context = {
-    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile } }, state, CFG: { chainId: 56 }, $: elements(choice),
+    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile, isBscMainnet: walletChoiceHelper() } }, state, CFG: { chainId: 56 }, $: elements(choice),
     getWalletConnectProvider: async () => mobile,
     E: async () => ({ BrowserProvider: class {
       constructor(raw) { this.raw = raw; }
@@ -215,6 +225,29 @@ test('Mining WalletConnect signs with its QR provider only after the user clicks
   assert.equal(env.state.sessionToken, '');
 });
 
+test('Mining keeps sign-in available when WalletConnect repeats the current account and chain', async () => {
+  const env = miningHarness();
+  env.choice.value = 'walletconnect';
+  assert.equal(await env.connect(), true);
+  for (const chain of ['0x38', '0X38', '56', 56]) env.mobile.listeners.chainChanged(chain);
+  env.mobile.listeners.accountsChanged(['0xmobile']);
+  assert.equal(env.byId('signVerifyBtn').hidden, false);
+  assert.equal(await env.retry(), true);
+  assert.equal(env.state.wallet, '0xmobile');
+});
+
+test('Mining still invalidates changed or removed wallet accounts and networks', async () => {
+  for (const [event, value] of [['accountsChanged', ['0xother']], ['accountsChanged', []], ['chainChanged', '0x1']]) {
+    const env = miningHarness();
+    env.choice.value = 'walletconnect';
+    assert.equal(await env.connect(), true);
+    env.mobile.listeners[event](value);
+    assert.equal(env.byId('signVerifyBtn').hidden, true);
+    assert.equal(env.state.sessionToken, '');
+    assert.equal(env.retry(), undefined);
+  }
+});
+
 test('Swap requests injected accounts, switches to BSC, and invalidates a disconnected wallet', async () => {
   const env = swapHarness();
   env.choice.value = 'browser';
@@ -264,7 +297,7 @@ test('browser selection uses window.ethereum instead of another provider', async
 test('all wallet dialogs include copy guidance and load the updated helper', () => {
   for (const name of ['index', 'swap', 'trade', 'mining']) {
     const html = page(name);
-    assert.match(html, /wallet-choice\.js\?v=5/);
+    assert.match(html, /wallet-choice\.js\?v=6/);
     assert.match(html, /value="browser">Trust Wallet \/ Browser Wallet \(เชื่อมต่อทันที\)<\/button>\s*<button value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)/);
     assert.match(html, /value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)<\/button>\s*<button value="walletconnect">WalletConnect \(QR Code\)/);
     assert.match(html, /หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet/);
@@ -440,4 +473,68 @@ test('WalletConnect rejects a non-BSC chain on Swap and Mining', async () => {
     assert.ok(!env.state.address && !env.state.wallet);
     assert.equal(env.mobile.calls.includes('personal_sign'), false);
   }
+});
+
+test('WalletConnect accepts decimal and hexadecimal BSC chain IDs on Mining and Swap', async () => {
+  for (const chain of [56, '56', '0x38', '0X38']) {
+    for (const createHarness of [miningHarness, swapHarness]) {
+      const env = createHarness();
+      const request = env.mobile.request;
+      env.mobile.request = (args) => args.method === 'eth_chainId' ? Promise.resolve(chain) : request(args);
+      env.choice.value = 'walletconnect';
+      await env.connect();
+      if (createHarness === miningHarness) {
+        assert.equal(env.byId('signVerifyBtn').hidden, false);
+        assert.equal(await env.retry(), true);
+        assert.equal(env.mobile.requests.at(-1).method, 'personal_sign');
+      } else {
+        assert.equal(env.state.address, '0xmobile');
+      }
+    }
+  }
+  const isBscMainnet = walletChoiceHelper();
+  for (const chain of [null, undefined, '', 1, '1', '0x1', '56abc']) assert.equal(isBscMainnet(chain), false);
+});
+
+test('Mining network check accepts numeric and decimal BSC chain IDs', async () => {
+  for (const chain of [56, '56', '0x38']) {
+    const env = miningHarness();
+    const methods = [];
+    await env.ensureBsc({ request: async ({ method }) => { methods.push(method); return chain; } });
+    assert.deepEqual(methods, ['eth_chainId']);
+  }
+});
+
+test('homepage WalletConnect accepts numeric BSC chain ID', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'wallet-choice.js'), 'utf8');
+  const mobile = wallet('0x1234567890123456789012345678901234567890');
+  const request = mobile.request;
+  mobile.request = (args) => args.method === 'eth_chainId' ? Promise.resolve(56) : request(args);
+  const button = { textContent: '', addEventListener(name, callback) { this[name] = callback; } };
+  const dialog = { returnValue: '', showModal() {}, addEventListener(name, callback) { this[name] = callback; } };
+  const status = { textContent: '' };
+  const nodes = { homeWalletBtn: button, walletSelection: dialog, homeWalletStatus: status };
+  const context = {
+    navigator: { userAgent: 'desktop' },
+    window: { addEventListener() {} },
+    document: { addEventListener() {}, getElementById: (id) => nodes[id] },
+  };
+  vm.runInNewContext(source, context);
+  context.window.OBZWalletChoice.getWalletConnectProvider = async () => mobile;
+  button.click();
+  dialog.returnValue = 'walletconnect';
+  await dialog.close();
+  assert.equal(button.textContent, '0x1234...7890');
+  assert.equal(status.textContent, '');
+});
+
+test('Mining clears pending authentication when the chain check fails', async () => {
+  const env = miningHarness();
+  const request = env.mobile.request;
+  env.mobile.request = (args) => args.method === 'eth_chainId' ? Promise.reject(new Error('chain unavailable')) : request(args);
+  env.choice.value = 'walletconnect';
+  assert.equal(await env.connect(), false);
+  assert.equal(env.byId('signVerifyBtn').hidden, true);
+  assert.equal(env.byId('mineHint').textContent, 'chain unavailable');
+  assert.equal(env.retry(), undefined);
 });

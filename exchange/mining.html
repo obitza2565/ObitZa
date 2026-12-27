@@ -379,7 +379,7 @@
   </form>
 </dialog>
 <script src="app-config.js"></script>
-<script src="wallet-choice.js?v=5"></script>
+<script src="wallet-choice.js?v=6"></script>
 <script>
   let obzPriceUsd = null;
   let withdrawalFeeObz = null;
@@ -404,7 +404,7 @@
   function fmtObzUsd(amount){ return obzPriceUsd === null ? '—' : fmtUsd(amount * obzPriceUsd); }
   async function ensureBscMainnet(provider){
     const chainId = '0x38';
-    if((await provider.request({ method: 'eth_chainId' })).toLowerCase() === chainId){ return; }
+    if(window.OBZWalletChoice.isBscMainnet(await provider.request({ method: 'eth_chainId' }))){ return; }
     try {
       await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
     } catch (err) {
@@ -421,7 +421,7 @@
         }],
       });
     }
-    if((await provider.request({ method: 'eth_chainId' })).toLowerCase() !== chainId){
+    if(!window.OBZWalletChoice.isBscMainnet(await provider.request({ method: 'eth_chainId' }))){
       throw new Error('กรุณาเปลี่ยนเครือข่ายเป็น BSC');
     }
   }
@@ -871,6 +871,7 @@
 
   async function connectWallet(){
     let generation = 0;
+    let pending = null;
     try {
       const nextApiBase = miningState.apiBase;
       const dialog = byId('walletSelection');
@@ -910,17 +911,25 @@
       } else { return false; }
       if(generation !== miningAuthGeneration){ return false; }
       if(!accounts || !accounts[0]){ throw new Error('เชื่อมกระเป๋าไม่สำเร็จ'); }
-      const pending = { provider, address: accounts[0], source, attempt: 0, challengeRequest: 0, challenge: null };
+      pending = { provider, address: accounts[0], source, attempt: 0, challengeRequest: 0, challenge: null };
       pendingMiningAuth = pending;
       if(provider.on){
-        const invalidate = () => invalidateMiningAuth(pending);
-        provider.on('accountsChanged', invalidate);
-        provider.on('chainChanged', invalidate);
+        const invalidate = () => {
+          if(pendingMiningAuth !== pending){ return; }
+          invalidateMiningAuth(pending);
+          byId('mineHint').textContent = 'บัญชีหรือเครือข่ายเปลี่ยนไป กรุณาเชื่อมต่อใหม่';
+        };
+        provider.on('accountsChanged', (updated) => {
+          if(!Array.isArray(updated) || typeof updated[0] !== 'string' || updated[0].toLowerCase() !== pending.address.toLowerCase()){ invalidate(); }
+        });
+        provider.on('chainChanged', (chain) => {
+          if(!window.OBZWalletChoice.isBscMainnet(chain)){ invalidate(); }
+        });
         provider.on('disconnect', invalidate);
       }
       const currentChain = await provider.request({ method: 'eth_chainId' });
       if(pendingMiningAuth !== pending){ return false; }
-      if(currentChain.toLowerCase() !== '0x38'){
+      if(!window.OBZWalletChoice.isBscMainnet(currentChain)){
         invalidateMiningAuth(pending);
         byId('mineHint').textContent = 'เครือข่ายเปลี่ยนไป กรุณาเชื่อมต่อใหม่';
         return false;
@@ -934,9 +943,10 @@
       }
       byId('signVerifyBtn').hidden = false;
       await prepareMiningChallenge(pending);
-      return true;
+      return pendingMiningAuth === pending;
     } catch (err) {
       if(generation && generation !== miningAuthGeneration){ return false; }
+      if(pending && pendingMiningAuth === pending){ invalidateMiningAuth(pending); }
       byId('mineHint').textContent = err.message;
       return false;
     }
@@ -974,7 +984,7 @@
     }
     // Auto-trigger the wallet connect flow instead of erroring when no address is set yet.
     if(!miningState.sessionToken){
-      if(!pendingMiningAuth){ await connectWallet(); }
+      if(!pendingMiningAuth && !await connectWallet()){ return; }
       if(!miningState.sessionToken){
         byId('mineHint').textContent = 'กรุณาเซ็นชื่อยืนยันตัวตนก่อนเริ่มขุด';
         return;
