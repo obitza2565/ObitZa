@@ -81,26 +81,14 @@ function refreshPairUI() {
 }
 
 // ── Wallet ──────────────────────────────────────────────────────────────────
-async function getWalletConnectProvider() {
-  if (!CFG.walletConnectProjectId) throw new Error('WalletConnect project ID is not configured');
-  const { EthereumProvider } = await import('https://esm.sh/@walletconnect/ethereum-provider@2.17.0?bundle');
-  return EthereumProvider.init({
-    projectId: CFG.walletConnectProjectId,
-    chains: [CFG.chainId],
-    showQrModal: true,
-    methods: ['eth_sendTransaction', 'personal_sign'],
-    metadata: {
-      name: 'OBZ Exchange', description: 'OBZ Swap', url: 'https://obzexchange.com',
-      icons: ['https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png'],
-    },
-  });
-}
+let walletConnectionGeneration = 0;
 
 async function ensureChain(provider) {
   await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
 }
 
 async function connectWallet() {
+  let generation = 0;
   try {
     const dialog = $('walletSelection');
     dialog.returnValue = '';
@@ -109,17 +97,31 @@ async function connectWallet() {
       dialog.showModal();
     });
     if (!selection) return;
+    generation = ++walletConnectionGeneration;
     setStatus('Connecting wallet...');
-    if (selection !== 'browser') return;
-    const raw = window.ethereum;
-    if (!raw) throw new Error('Browser Wallet not found');
-    const accounts = await raw.request({ method: 'eth_requestAccounts' });
-    await ensureChain(raw);
+    let raw;
+    let accounts;
+    if (selection === 'walletconnect') {
+      raw = await window.OBZWalletChoice.getWalletConnectProvider();
+      await raw.connect();
+      accounts = await raw.request({ method: 'eth_accounts' });
+      if ((await raw.request({ method: 'eth_chainId' })).toLowerCase() !== '0x38') throw new Error('WalletConnect must use BNB Smart Chain');
+    } else if (selection === 'browser') {
+      raw = window.ethereum;
+      if (!raw) throw new Error('Browser Wallet not found');
+      accounts = await raw.request({ method: 'eth_requestAccounts' });
+      await ensureChain(raw);
+    } else return;
+    if (generation !== walletConnectionGeneration) return;
     if (!Array.isArray(accounts) || !accounts[0]) throw new Error('No wallet account was authorized');
     const E6 = await E();
-    state.provider = new E6.BrowserProvider(raw);
-    state.signer = await state.provider.getSigner(accounts[0]);
-    state.address = await state.signer.getAddress();
+    const provider = new E6.BrowserProvider(raw);
+    const signer = await provider.getSigner(accounts[0]);
+    const address = await signer.getAddress();
+    if (generation !== walletConnectionGeneration) return;
+    state.provider = provider;
+    state.signer = signer;
+    state.address = address;
     state.rawProvider = raw;
     if (raw.on) {
       const invalidate = () => {
@@ -144,6 +146,7 @@ async function connectWallet() {
     await refreshBalances();
     await refreshQuota();
   } catch (err) {
+    if (generation && generation !== walletConnectionGeneration) return;
     setStatus('Wallet connection failed: ' + (err.message || err), 'err');
   }
 }

@@ -16,6 +16,22 @@
     return [root, ...(root.providers || [])].find((provider) => provider && typeof provider.request === 'function') || null;
   }
 
+  async function getWalletConnectProvider() {
+    const config = window.OBZ_CONFIG || {};
+    if (!config.walletConnectProjectId) throw new Error('WalletConnect project ID is not configured');
+    const { EthereumProvider } = await import('https://esm.sh/@walletconnect/ethereum-provider@2.17.0?bundle');
+    return EthereumProvider.init({
+      projectId: config.walletConnectProjectId,
+      chains: [56],
+      showQrModal: true,
+      methods: ['eth_sendTransaction', 'personal_sign'],
+      metadata: {
+        name: 'OBZ Exchange', description: 'OBZ Exchange', url: 'https://obzexchange.com',
+        icons: ['https://raw.githubusercontent.com/obitza2565/ObitZa/main/exchange/obz-token.png'],
+      },
+    });
+  }
+
   let fallbackTimer = null;
   function cancelFallback() {
     if (fallbackTimer !== null) clearTimeout(fallbackTimer);
@@ -55,13 +71,14 @@
     try { window.location.assign('trust://' + query); } catch (_) {}
   });
 
-  window.OBZWalletChoice = { trustProvider, injectedProvider };
+  window.OBZWalletChoice = { trustProvider, injectedProvider, getWalletConnectProvider };
 
   const homeButton = document.getElementById('homeWalletBtn');
   if (!homeButton) return;
   const dialog = document.getElementById('walletSelection');
   const status = document.getElementById('homeWalletStatus');
   let homeProvider = null;
+  let homeGeneration = 0;
   homeButton.addEventListener('click', () => {
     dialog.returnValue = '';
     dialog.showModal();
@@ -69,11 +86,22 @@
   dialog.addEventListener('close', async () => {
     const selection = dialog.returnValue;
     if (!selection) return;
+    const generation = ++homeGeneration;
     try {
-      const provider = window.ethereum;
-      if (!provider) throw new Error('Wallet provider not found');
-      const accounts = await provider.request({ method: 'eth_requestAccounts' });
-      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
+      let provider;
+      let accounts;
+      if (selection === 'walletconnect') {
+        provider = await window.OBZWalletChoice.getWalletConnectProvider();
+        await provider.connect();
+        accounts = await provider.request({ method: 'eth_accounts' });
+        if ((await provider.request({ method: 'eth_chainId' })).toLowerCase() !== '0x38') throw new Error('WalletConnect must use BNB Smart Chain');
+      } else if (selection === 'browser') {
+        provider = window.ethereum;
+        if (!provider) throw new Error('Wallet provider not found');
+        accounts = await provider.request({ method: 'eth_requestAccounts' });
+        await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
+      } else return;
+      if (generation !== homeGeneration) return;
       if (!accounts || !accounts[0]) throw new Error('No wallet account was authorized');
       const address = accounts[0];
       homeProvider = provider;
@@ -90,6 +118,7 @@
         provider.on('disconnect', clear);
       }
     } catch (error) {
+      if (generation !== homeGeneration) return;
       status.textContent = error.message || 'Wallet connection failed';
     }
   });

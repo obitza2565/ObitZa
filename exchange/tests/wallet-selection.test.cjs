@@ -135,7 +135,7 @@ function miningHarness() {
   const delays = [];
   const byId = elements(choice);
   const context = {
-    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser } }, miningState: state,
+    URL, TextEncoder, window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile } }, miningState: state,
     setTimeout: (callback, delay) => { delays.push(delay); callback(); },
     byId, getWalletConnectProvider: async () => mobile, clearMiningView() {},
     apiFetch: async (route, options) => {
@@ -163,7 +163,7 @@ function swapHarness() {
   const choice = { value: '' };
   const state = { provider: null, signer: null, address: null, wcProvider: null, rawProvider: null, quote: null };
   const context = {
-    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser } }, state, CFG: { chainId: 56 }, $: elements(choice),
+    window: { ethereum: browser, OBZWalletChoice: { trustProvider: () => mobile, injectedProvider: () => browser, getWalletConnectProvider: async () => mobile } }, state, CFG: { chainId: 56 }, $: elements(choice),
     getWalletConnectProvider: async () => mobile,
     E: async () => ({ BrowserProvider: class {
       constructor(raw) { this.raw = raw; }
@@ -172,7 +172,7 @@ function swapHarness() {
     short: (address) => address, setStatus() {}, updateSwapButtonState() {},
     refreshBalances: async () => {}, refreshQuota: async () => {},
   };
-  const code = section(html, 'async function ensureChain(', '// ── Balances') + '\nconnectWallet';
+  const code = section(html, 'let walletConnectionGeneration = 0;', '// ── Balances') + '\nconnectWallet';
   return { connect: vm.runInNewContext(code, context), browser, mobile, choice, state };
 }
 
@@ -200,6 +200,21 @@ test('Mining browser selection signs with the browser and ignores old wallet eve
   assert.equal(env.state.sessionToken, '');
 });
 
+test('Mining WalletConnect signs with its QR provider only after the user clicks', async () => {
+  const env = miningHarness();
+  env.choice.value = 'walletconnect';
+  assert.equal(await env.connect(), true);
+  assert.deepEqual(env.browser.calls, []);
+  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId', 'eth_accounts']);
+  assert.equal(env.state.sessionToken, '');
+  assert.equal(await env.retry(), true);
+  assert.equal(env.mobile.requests.at(-1).method, 'personal_sign');
+  assert.equal(env.mobile.requests.at(-1).params[1], '0xmobile');
+  assert.equal(env.state.wallet, '0xmobile');
+  env.mobile.listeners.disconnect();
+  assert.equal(env.state.sessionToken, '');
+});
+
 test('Swap requests injected accounts, switches to BSC, and invalidates a disconnected wallet', async () => {
   const env = swapHarness();
   env.choice.value = 'browser';
@@ -208,6 +223,17 @@ test('Swap requests injected accounts, switches to BSC, and invalidates a discon
   assert.deepEqual(env.browser.calls, ['eth_requestAccounts', 'wallet_switchEthereumChain']);
   assert.equal(env.browser.requests[1].params[0].chainId, '0x38');
   env.browser.listeners.disconnect();
+  assert.equal(env.state.address, null);
+});
+
+test('Swap WalletConnect uses the QR provider and clears it on disconnect', async () => {
+  const env = swapHarness();
+  env.choice.value = 'walletconnect';
+  await env.connect();
+  assert.deepEqual(env.browser.calls, []);
+  assert.deepEqual(env.mobile.calls, ['connect', 'eth_accounts', 'eth_chainId']);
+  assert.equal(env.state.address, '0xmobile');
+  env.mobile.listeners.disconnect();
   assert.equal(env.state.address, null);
 });
 
@@ -238,8 +264,9 @@ test('browser selection uses window.ethereum instead of another provider', async
 test('all wallet dialogs include copy guidance and load the updated helper', () => {
   for (const name of ['index', 'swap', 'trade', 'mining']) {
     const html = page(name);
-    assert.match(html, /wallet-choice\.js\?v=4/);
+    assert.match(html, /wallet-choice\.js\?v=5/);
     assert.match(html, /value="browser">Trust Wallet \/ Browser Wallet \(เชื่อมต่อทันที\)<\/button>\s*<button value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)/);
+    assert.match(html, /value="trust">เปิดผ่านแอป Trust Wallet \(สำหรับมือถือ\)<\/button>\s*<button value="walletconnect">WalletConnect \(QR Code\)/);
     assert.match(html, /หากเปิดไม่สำเร็จ กรุณากดคัดลอกลิงก์แล้วนำไปวางในเมนู Browser ของแอป Trust Wallet/);
     assert.match(html, /id="trustCopy" type="button"/);
     assert.match(html, /id="trustCopyUrl"/);
@@ -359,4 +386,58 @@ test('Mining connection does not request a signature automatically', async () =>
   const signing = env.retry();
   assert.equal(env.browser.calls.at(-1), 'personal_sign');
   assert.equal(await signing, true);
+});
+
+test('homepage WalletConnect connects its QR provider instead of the browser wallet', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'wallet-choice.js'), 'utf8');
+  const browser = wallet('0xbrowser');
+  const mobile = wallet('0x1234567890123456789012345678901234567890');
+  const button = { textContent: '', addEventListener(name, callback) { this[name] = callback; } };
+  const dialog = { returnValue: '', showModal() {}, addEventListener(name, callback) { this[name] = callback; } };
+  const status = { textContent: '' };
+  const nodes = { homeWalletBtn: button, walletSelection: dialog, homeWalletStatus: status };
+  const context = {
+    navigator: { userAgent: 'desktop' },
+    window: { ethereum: browser, addEventListener() {} },
+    document: { addEventListener() {}, getElementById: (id) => nodes[id] },
+  };
+  vm.runInNewContext(source, context);
+  context.window.OBZWalletChoice.getWalletConnectProvider = async () => mobile;
+  button.click();
+  dialog.returnValue = 'walletconnect';
+  await dialog.close();
+  assert.deepEqual(browser.calls, []);
+  assert.deepEqual(mobile.calls, ['connect', 'eth_accounts', 'eth_chainId']);
+  assert.equal(button.textContent, '0x1234...7890');
+  mobile.listeners.disconnect();
+  assert.equal(button.textContent, 'Connect Wallet');
+});
+
+test('a late WalletConnect approval cannot replace a newer browser connection', async () => {
+  const env = swapHarness();
+  let resolveConnect;
+  let started;
+  const connecting = new Promise((resolve) => { started = resolve; });
+  env.mobile.connect = () => { started(); return new Promise((resolve) => { resolveConnect = resolve; }); };
+  env.choice.value = 'walletconnect';
+  const oldConnection = env.connect();
+  await connecting;
+  env.choice.value = 'browser';
+  await env.connect();
+  resolveConnect();
+  await oldConnection;
+  assert.equal(env.state.address, '0xbrowser');
+  assert.equal(env.state.rawProvider, env.browser);
+});
+
+test('WalletConnect rejects a non-BSC chain on Swap and Mining', async () => {
+  for (const createHarness of [swapHarness, miningHarness]) {
+    const env = createHarness();
+    const request = env.mobile.request;
+    env.mobile.request = (args) => args.method === 'eth_chainId' ? Promise.resolve('0x1') : request(args);
+    env.choice.value = 'walletconnect';
+    await env.connect();
+    assert.ok(!env.state.address && !env.state.wallet);
+    assert.equal(env.mobile.calls.includes('personal_sign'), false);
+  }
 });

@@ -17,7 +17,7 @@ test('TWT notices describe live price and liquidity requirements on both pages',
 test('spot trade loads the shared live engine and removes simulated futures', () => {
   assert.match(html, /data-view="trade"/);
   assert.match(html, /src="swap-assets\.js\?v=twt2"/);
-  assert.match(html, /src="spot-engine\.js\?v=wallet3"/);
+  assert.match(html, /src="spot-engine\.js\?v=wallet4"/);
   assert.match(html, /Buy \(ซื้อ\)/);
   assert.match(html, /Sell \(ขาย\)/);
   for (const value of [25, 50, 75, 100]) assert.match(html, new RegExp(`data-percent="${value}"`));
@@ -112,7 +112,7 @@ test('connecting a wallet refreshes the trading button state immediately', async
   const wallet = { classList: { add() {} }, textContent: '' };
   const raw = { request: async () => ['0xwallet'] };
   const context = {
-    window: { ethereum: raw, OBZWalletChoice: { injectedProvider: () => raw } }, state: {}, $: (id) => id === 'walletSelection' ? dialog : wallet,
+    window: { ethereum: raw, OBZWalletChoice: { injectedProvider: () => raw } }, walletConnectionGeneration: 0, state: {}, $: (id) => id === 'walletSelection' ? dialog : wallet,
     ensureChain: async () => {}, setStatus() {}, short: (value) => value,
     E: async () => ({ BrowserProvider: class { async getSigner() { return { getAddress: async () => '0xwallet' }; } } }),
     updateSwapButtonState: () => { updates++; }, refreshBalances: async () => {}, refreshQuota: async () => {},
